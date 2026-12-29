@@ -21,15 +21,17 @@ Les commits existants portent l'adresse e-mail du compte GitHub comme auteur. En
 
 Voir [`docs/captures/LISEZ-MOI.md`](docs/captures/LISEZ-MOI.md) : 5 captures réelles attendues, expurgées. Puis les insérer dans le README.
 
-## 3. Android expérimental
+## 3. Android — testé sur S24 Ultra, APK en Releases au passage public
 
-- Statut assumé dans le README : **Windows d'abord, Android expérimental et incomplet dans ce dépôt**.
-- `android/gradle/wrapper/gradle-wrapper.jar` (binaire) n'est pas inclus dans l'envoi texte du dépôt ; `gradlew` ne fonctionne donc pas tel quel depuis un clone.
-- Restauration possible sans binaire dans le dépôt, au choix :
+- [x] **Testé et fonctionnel sur Samsung Galaxy S24 Ultra le 29 décembre 2026** (version `0.1.2-test`, ~12,7 Mio) : ouverture, bulle flottante, traduction de zone, mode Live léger, appui long sur la bulle pour l'éteindre. Sans IA locale : OCR latin uniquement, Google Translate puis MyMemory, badge moteur.
+- Code Android intégré au dépôt (`android/`, versionName `0.1.2-test`). **L'APK binaire n'est pas stocké dans le dépôt.**
+- **Décision du propriétaire (29 décembre 2026) : attendre la publication publique pour la Release APK.** Ne pas créer de Release tant que le dépôt est privé. Au passage en public : publier l'APK dans les **GitHub Releases** (application non référencée sur le Play Store), avec son empreinte **SHA256** dans les notes de la Release.
+- Procédure d'installation hors Play Store rédigée : [`docs/INSTALLATION-ANDROID.md`](docs/INSTALLATION-ANDROID.md) (téléchargement depuis les Releases, autorisation « applications inconnues » par source, avertissement Play Protect, superposition/notifications/capture d'écran, vérification SHA256, retrait de l'autorisation après installation, désinstallation).
+- `android/gradle/wrapper/gradle-wrapper.jar` (binaire) n'est pas inclus dans l'envoi texte du dépôt ; `gradlew` ne fonctionne donc pas tel quel depuis un clone. Restauration possible sans binaire dans le dépôt, au choix :
   1. Installer Gradle 8.11.1 localement, puis dans `android/` : `gradle wrapper --gradle-version 8.11.1` régénère `gradle-wrapper.jar`.
   2. Ou récupérer le jar depuis la distribution officielle Gradle 8.11.1 (`services.gradle.org`) et le placer dans `android/gradle/wrapper/`.
-  3. Vérifier ensuite : `cd android && ./gradlew --version` (Windows : `gradlew.bat --version`), puis compilation complète avant d'annoncer Android comme supporté.
-- Ne pas publier d'APK tant que cette compilation n'a pas été testée de bout en bout.
+  3. Vérifier ensuite : `cd android && ./gradlew --version` (Windows : `gradlew.bat --version`).
+- Avant la Release publique : recompiler proprement (Gradle), retester l'APK de release sur le S24 Ultra, publier le SHA256 correspondant au fichier exact déposé dans la Release.
 
 ## 4. Test d'installation fraîche Windows (bloquant)
 
@@ -52,7 +54,7 @@ Sur un Windows propre ou une session neuve, sans l'environnement de développeme
 - Topics suggérés : `windows`, `ocr`, `translation`, `screen-translator`, `ollama`, `pyside6`, `french`, `manga`, `discord`.
 - Activer les *private vulnerability reports* si disponible (Settings → Security).
 - Vérifier que les issues sont ouvertes et que les modèles d'issues s'affichent.
-- Créer la release `v0.1.0` avec les notes de [`docs/RELEASE-NOTES-v0.1.0.md`](docs/RELEASE-NOTES-v0.1.0.md).
+- Créer la release `v0.1.0` avec les notes de [`docs/RELEASE-NOTES-v0.1.0.md`](docs/RELEASE-NOTES-v0.1.0.md), y joindre l'APK Android et son SHA256 (voir section 3 ; pas de Release avant le passage en public).
 
 ## 6. Audit final avant public
 

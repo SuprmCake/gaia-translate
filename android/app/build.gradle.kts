@@ -5,16 +5,17 @@ plugins {
 
 android {
     namespace = "com.ttamng97.snaptranslate"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.ttamng97.snaptranslate"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "0.1.2-test"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     buildTypes {
@@ -48,9 +49,6 @@ dependencies {
 
     // On-device 100% offline OCR via Google ML Kit v2 (Latin + Chinese + Japanese + Korean)
     implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
-    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
-    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

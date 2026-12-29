@@ -57,17 +57,33 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        prefs = AppPrefs(this)
-
-        requestNotificationPermissionIfNeeded()
-        setupControls()
+        try {
+            binding = ActivityMainBinding.inflate(layoutInflater)
+            setContentView(binding.root)
+            prefs = AppPrefs(this)
+            requestNotificationPermissionIfNeeded()
+            setupControls()
+            val crash = java.io.File(filesDir, "dernier-crash.txt")
+            if (crash.exists()) {
+                val txt = crash.readText().take(3000); crash.delete()
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Crash précédent (diagnostic)")
+                    .setMessage(txt)
+                    .setPositiveButton("OK", null).show()
+            }
+        } catch (e: Throwable) {
+            val tv = TextView(this)
+            tv.text = "Gaïa Translate n'a pas pu démarrer :\n\n" + e.stackTraceToString()
+            tv.setPadding(48, 48, 48, 48); tv.setTextIsSelectable(true)
+            setContentView(tv)
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        refreshUi()
+        if (::binding.isInitialized && ::prefs.isInitialized) {
+            try { refreshUi() } catch (_: Throwable) {}
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {

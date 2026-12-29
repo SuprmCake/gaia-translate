@@ -2,6 +2,8 @@
 
 ## Non publié — préparation publique
 
+- **Android `0.1.2-test` testé et fonctionnel sur Samsung Galaxy S24 Ultra le 29 décembre 2026** : bulle flottante, mode Live léger sans IA locale (OCR latin uniquement, Google Translate puis MyMemory), appui long sur la bulle pour l'éteindre, écran diagnostic en cas de crash. Code Android intégré au dépôt ; l'APK n'y est pas stocké et sera publié dans les GitHub Releases au passage en public (application non référencée sur le Play Store). Procédure d'installation hors Play Store : `docs/INSTALLATION-ANDROID.md`.
+
 - README vitrine en français : présentation, raccourcis, moteurs, confidentialité, limites connues et captures à ajouter.
 - Ajout de `SECURITY.md`, `CONTRIBUTING.md`, modèles d'issues et de pull request.
 - `.gitignore` renforcé (environnements, builds, exécutables, bases locales, fichiers d'environnement).

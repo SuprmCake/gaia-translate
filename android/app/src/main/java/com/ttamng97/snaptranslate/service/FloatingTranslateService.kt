@@ -14,6 +14,12 @@ import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Bitmap
+import android.graphics.drawable.GradientDrawable
+import android.os.PowerManager
+import android.view.HapticFeedbackConstants
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
@@ -44,7 +50,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -68,6 +76,20 @@ class FloatingTranslateService : Service() {
     private var tts: TextToSpeech? = null
 
     private var lastInPlaceBlocks: List<InPlaceTranslatedBlock> = emptyList()
+    private var menuView: View? = null
+    // Live mode state
+    private var liveJob: Job? = null
+    private var liveFrameView: View? = null
+    private var liveFrameParams: WindowManager.LayoutParams? = null
+    private var livePanelView: View? = null
+    private var livePanelParams: WindowManager.LayoutParams? = null
+    private var liveRect: Rect? = null
+    private var livePaused = false
+    private var liveBadgeView: TextView? = null
+    private var liveTextView: TextView? = null
+    private var livePauseBtn: TextView? = null
+    private var lastLiveSamples: IntArray? = null
+    private var lastLiveText: String = ""
     private val dimBubbleRunnable = Runnable {
         bubbleView?.animate()?.alpha(0.46f)?.setDuration(250)?.start()
     }
@@ -199,6 +221,16 @@ class FloatingTranslateService : Service() {
         var initX = 0
         var initY = 0
         var moved = false
+        var longPressed = false
+        val longPressRunnable = Runnable {
+            if (!moved) {
+                longPressed = true
+                bubble.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                Toast.makeText(this@FloatingTranslateService, "Bulle éteinte", Toast.LENGTH_SHORT).show()
+                stopLive()
+                stopSelf()
+            }
+        }
 
         bubble.setOnTouchListener { v, event ->
             when (event.actionMasked) {
@@ -210,13 +242,18 @@ class FloatingTranslateService : Service() {
                     initX = params.x
                     initY = params.y
                     moved = false
+                    longPressed = false
+                    mainHandler.postDelayed(longPressRunnable, 600)
                     true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downX).toInt()
                     val dy = (event.rawY - downY).toInt()
-                    if (abs(dx) > 10 || abs(dy) > 10) moved = true
+                    if (abs(dx) > 10 || abs(dy) > 10) {
+                        moved = true
+                        mainHandler.removeCallbacks(longPressRunnable)
+                    }
                     params.x = initX + dx
                     params.y = initY + dy
                     wm.updateViewLayout(v, params)
@@ -224,8 +261,12 @@ class FloatingTranslateService : Service() {
                 }
 
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        openRegionSelector()
+                    mainHandler.removeCallbacks(longPressRunnable)
+                    if (longPressed) {
+                        true
+                    } else if (!moved) {
+                        showBubbleMenu()
+                        true
                     } else {
                         // Snap smoothly to nearest left/right screen edge
                         val snapX = if (params.x + sizePx / 2 < dm.widthPixels / 2) {
@@ -236,7 +277,12 @@ class FloatingTranslateService : Service() {
                         params.x = snapX
                         wm.updateViewLayout(v, params)
                         scheduleBubbleDim()
+                        true
                     }
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(longPressRunnable)
                     true
                 }
 
@@ -250,12 +296,302 @@ class FloatingTranslateService : Service() {
         scheduleBubbleDim()
     }
 
+
+    // ---------- Bubble menu ----------
+    private fun showBubbleMenu() {
+        removeOverlay(menuView).also { menuView = null }
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_card)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            elevation = 10 * density
+        }
+        fun item(label: String, action: () -> Unit): TextView = TextView(this).apply {
+            text = label
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(dp(6), dp(10), dp(6), dp(10))
+            setOnClickListener { removeOverlay(menuView).also { menuView = null }; action() }
+        }
+        menu.addView(item("✦  Traduire une zone") { stopLive(); openRegionSelector(false) })
+        menu.addView(item("●  Mode Live") { stopLive(); openRegionSelector(true) })
+        menu.addView(item("⏻  Éteindre la bulle") {
+            Toast.makeText(this, "Bulle éteinte", Toast.LENGTH_SHORT).show(); stopLive(); stopSelf()
+        })
+        menu.addView(TextView(this).apply {
+            text = "Appui long sur la bulle = éteindre directement"
+            textSize = 11f
+            setTextColor(Color.rgb(148, 163, 184))
+            setPadding(dp(6), dp(4), dp(6), dp(2))
+        })
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
+        val bp = bubbleParams
+        val params = WindowManager.LayoutParams(
+            dp(270), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = ((bp?.x ?: 0) - dp(220)).coerceIn(dp(8), dm.widthPixels - dp(278))
+            y = ((bp?.y ?: dp(200)) - dp(40)).coerceIn(dp(48), dm.heightPixels - dp(260))
+        }
+        menu.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_OUTSIDE) { removeOverlay(menuView).also { menuView = null }; true } else false
+        }
+        menuView = menu
+        wm.addView(menu, params)
+        scheduleBubbleDim()
+    }
+
+    // ---------- Live mode (light, no local AI) ----------
+    private fun startLive(rect: Rect) {
+        stopLive()
+        bubbleView?.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        liveRect = Rect(rect)
+        livePaused = false
+        lastLiveSamples = null
+        lastLiveText = ""
+
+        val frame = View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), Color.rgb(56, 189, 248))
+                cornerRadius = dp(8).toFloat()
+            }
+        }
+        val frameParams = WindowManager.LayoutParams(
+            rect.width(), rect.height(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = rect.left; y = rect.top }
+        liveFrameView = frame; liveFrameParams = frameParams
+        wm.addView(frame, frameParams)
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_card)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            elevation = 10 * density
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val badge = TextView(this).apply {
+            text = "● Live · démarrage…"; textSize = 12f
+            setTextColor(Color.rgb(125, 211, 252)); isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        fun smallBtn(label: String): TextView = TextView(this).apply {
+            text = label; textSize = 13f; setTextColor(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_pill_button)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.leftMargin = dp(6); layoutParams = lp
+        }
+        val pauseBtn = smallBtn("⏸ Pause")
+        val stopBtn = smallBtn("✕ Arrêter")
+        header.addView(badge); header.addView(pauseBtn); header.addView(stopBtn)
+        val translated = TextView(this).apply {
+            text = "Traduction en direct dans le cadre…"; textSize = 15f
+            setTextColor(Color.WHITE); maxLines = 6
+            setPadding(0, dp(6), 0, dp(4))
+        }
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val smaller = smallBtn("− Taille"); val bigger = smallBtn("+ Taille"); val zoneBtn = smallBtn("Zone")
+        val hint = TextView(this).apply {
+            text = "  Glisse le titre pour déplacer"; textSize = 10f; setTextColor(Color.rgb(148, 163, 184))
+        }
+        footer.addView(smaller); footer.addView(bigger); footer.addView(zoneBtn); footer.addView(hint)
+        panel.addView(header); panel.addView(translated); panel.addView(footer)
+
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
+        val panelW = minOf(dm.widthPixels - dp(24), dp(420))
+        val estH = dp(150)
+        val panelY = if (rect.bottom + dp(10) + estH <= dm.heightPixels) rect.bottom + dp(10)
+                     else (rect.top - estH - dp(10)).coerceAtLeast(dp(48))
+        val panelParams = WindowManager.LayoutParams(
+            panelW, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = rect.left.coerceIn(dp(8), maxOf(dp(8), dm.widthPixels - panelW - dp(8)))
+            y = panelY
+        }
+        livePanelView = panel; livePanelParams = panelParams
+        liveBadgeView = badge; liveTextView = translated; livePauseBtn = pauseBtn
+        wm.addView(panel, panelParams)
+
+        pauseBtn.setOnClickListener {
+            livePaused = !livePaused
+            pauseBtn.text = if (livePaused) "▶ Reprendre" else "⏸ Pause"
+            badge.text = if (livePaused) "⏸ Live en pause" else "● Live · reprise…"
+            if (!livePaused) lastLiveSamples = null
+        }
+        stopBtn.setOnClickListener {
+            stopLive()
+            Toast.makeText(this, "Live arrêté", Toast.LENGTH_SHORT).show()
+            scheduleBubbleDim()
+        }
+        zoneBtn.setOnClickListener { stopLive(); openRegionSelector(true) }
+        smaller.setOnClickListener { resizeLive(0.85f) }
+        bigger.setOnClickListener { resizeLive(1.18f) }
+        // Drag by badge/title moves frame + panel together
+        var dRawX = 0f; var dRawY = 0f; var dRect: Rect? = null; var dPanelX = 0; var dPanelY = 0
+        badge.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dRawX = e.rawX; dRawY = e.rawY; dRect = liveRect?.let { Rect(it) }
+                    dPanelX = panelParams.x; dPanelY = panelParams.y; true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val base = dRect ?: return@setOnTouchListener true
+                    val dx = (e.rawX - dRawX).toInt(); val dy = (e.rawY - dRawY).toInt()
+                    val nr = Rect(base.left + dx, base.top + dy, base.right + dx, base.bottom + dy)
+                    liveRect = nr
+                    frameParams.x = nr.left; frameParams.y = nr.top
+                    runCatching { wm.updateViewLayout(frame, frameParams) }
+                    panelParams.x = dPanelX + dx; panelParams.y = dPanelY + dy
+                    runCatching { wm.updateViewLayout(panel, panelParams) }
+                    lastLiveSamples = null
+                    true
+                }
+                else -> true
+            }
+        }
+        runLiveLoop()
+    }
+
+    private fun resizeLive(factor: Float) {
+        val r = liveRect ?: return
+        val density = resources.displayMetrics.density
+        val cx = r.centerX(); val cy = r.centerY()
+        val nw = (r.width() * factor).toInt().coerceAtLeast((120 * density).toInt())
+        val nh = (r.height() * factor).toInt().coerceAtLeast((60 * density).toInt())
+        val nr = Rect(cx - nw / 2, cy - nh / 2, cx + nw / 2, cy + nh / 2)
+        liveRect = nr
+        liveFrameParams?.let { it.x = nr.left; it.y = nr.top; it.width = nr.width(); it.height = nr.height()
+            liveFrameView?.let { v -> runCatching { wm.updateViewLayout(v, it) } } }
+        lastLiveSamples = null; lastLiveText = ""
+    }
+
+    private fun imageSamples(bmp: Bitmap): IntArray {
+        val n = 24
+        val out = IntArray(n * n)
+        var i = 0
+        for (gy in 0 until n) for (gx in 0 until n) {
+            val x = (gx * bmp.width / n).coerceIn(0, bmp.width - 1)
+            val y = (gy * bmp.height / n).coerceIn(0, bmp.height - 1)
+            val p = bmp.getPixel(x, y)
+            out[i++] = (Color.red(p) * 3 + Color.green(p) * 6 + Color.blue(p)) / 10
+        }
+        return out
+    }
+
+    private fun runLiveLoop() {
+        val startedAt = System.currentTimeMillis()
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        liveJob = scope.launch {
+            var failures = 0
+            while (isActive) {
+                if (livePaused) { delay(500); continue }
+                if (System.currentTimeMillis() - startedAt > 15 * 60 * 1000L) {
+                    Toast.makeText(this@FloatingTranslateService,
+                        "Live arrêté après 15 min (batterie). Relance-le depuis la bulle.", Toast.LENGTH_LONG).show()
+                    stopLive(); break
+                }
+                if (!pm.isInteractive) { delay(2000); continue }
+                val rect = liveRect ?: break
+                val density = resources.displayMetrics.density
+                val inset = (5 * density).toInt()
+                val crop = Rect(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+                // Anti-loop: hide our overlays if the panel overlaps the captured zone
+                val pp = livePanelParams
+                val panelOverlaps = pp != null && Rect(pp.x, pp.y, pp.x + pp.width, pp.y + 400).intersect(Rect(crop))
+                if (panelOverlaps) {
+                    livePanelView?.visibility = View.INVISIBLE
+                    liveFrameView?.visibility = View.INVISIBLE
+                    delay(80)
+                }
+                val bitmap = try {
+                    withContext(Dispatchers.IO) { capturer?.captureRegion(crop) }
+                } catch (_: Exception) { null }
+                if (panelOverlaps) {
+                    livePanelView?.visibility = View.VISIBLE
+                    liveFrameView?.visibility = View.VISIBLE
+                }
+                if (bitmap == null) {
+                    failures++
+                    if (failures >= 5) {
+                        liveBadgeView?.text = "● Live · capture impossible"
+                        liveTextView?.text = "Impossible de capturer l'écran (zone protégée ?). Arrête puis relance le Live."
+                        break
+                    }
+                    delay(1500); continue
+                }
+                failures = 0
+                try {
+                    val samples = withContext(Dispatchers.Default) { imageSamples(bitmap) }
+                    val prev = lastLiveSamples
+                    val unchanged = prev != null && prev.size == samples.size &&
+                        prev.indices.sumOf { abs(prev[it] - samples[it]) }.toDouble() / prev.size < 4.0
+                    if (!unchanged) {
+                        lastLiveSamples = samples
+                        val ocrOut = withContext(Dispatchers.Default) { ocr.recognize(bitmap, prefs.ocrScript) }
+                        val text = ocrOut.fullText.replace(Regex("\\s+"), " ").trim()
+                        when {
+                            text.isBlank() -> {
+                                liveBadgeView?.text = "● Live · aucun texte dans le cadre"
+                                if (lastLiveText.isNotEmpty()) liveTextView?.text = "Aucun texte dans le cadre."
+                                lastLiveText = ""
+                            }
+                            text == lastLiveText -> { /* same text: no network call */ }
+                            else -> {
+                                val tr = withContext(Dispatchers.IO) {
+                                    translator.translate(text, prefs.targetLang,
+                                        smartAutoFlip = prefs.smartAutoFlip, secondaryLang = prefs.secondaryLang)
+                                }
+                                lastLiveText = text
+                                val arrow = if (tr.autoFlipped) "⇄" else "→"
+                                liveBadgeView?.text = "● Live · ${tr.detectedSource.uppercase()} $arrow ${tr.targetLang.uppercase()} · ${tr.provider}"
+                                liveTextView?.text = tr.translatedText
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    liveBadgeView?.text = "● Live · erreur réseau"
+                    liveTextView?.text = e.message ?: "Erreur de traduction, nouvel essai…"
+                    delay(2000)
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+                delay(1500)
+            }
+        }
+    }
+
+    private fun stopLive() {
+        liveJob?.cancel(); liveJob = null
+        removeOverlay(liveFrameView).also { liveFrameView = null }
+        removeOverlay(livePanelView).also { livePanelView = null }
+        liveFrameParams = null; livePanelParams = null; liveRect = null
+        liveBadgeView = null; liveTextView = null; livePauseBtn = null
+        livePaused = false; lastLiveSamples = null; lastLiveText = ""
+    }
+
     private fun scheduleBubbleDim() {
         mainHandler.removeCallbacks(dimBubbleRunnable)
         mainHandler.postDelayed(dimBubbleRunnable, 2800)
     }
 
-    private fun openRegionSelector() {
+    private fun openRegionSelector(liveMode: Boolean = false) {
         removeOverlay(resultCardView).also { resultCardView = null }
         removeOverlay(inPlaceOverlay).also { inPlaceOverlay = null }
         removeOverlay(selectOverlay).also { selectOverlay = null }
@@ -265,7 +601,7 @@ class FloatingTranslateService : Service() {
             context = this,
             onRegionSelected = { rect ->
                 removeOverlay(selectOverlay).also { selectOverlay = null }
-                processSelectedRegion(rect)
+                if (liveMode) startLive(rect) else processSelectedRegion(rect)
             },
             onCancelled = {
                 removeOverlay(selectOverlay).also { selectOverlay = null }
@@ -570,6 +906,8 @@ class FloatingTranslateService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        stopLive()
+        removeOverlay(menuView).also { menuView = null }
         mainHandler.removeCallbacksAndMessages(null)
         removeOverlay(selectOverlay)
         removeOverlay(resultCardView)

@@ -7,9 +7,6 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
-import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
-import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -33,38 +30,13 @@ class OcrProcessor {
     private val latinRecognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
-    private val chineseRecognizer by lazy {
-        TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
-    }
-    private val japaneseRecognizer by lazy {
-        TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
-    }
-    private val koreanRecognizer by lazy {
-        TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
-    }
 
     suspend fun recognize(bitmap: Bitmap, script: String): OcrOutput {
         val prepared = upscaleIfSmall(bitmap)
         val scaleX = bitmap.width.toFloat() / max(1, prepared.width)
         val scaleY = bitmap.height.toFloat() / max(1, prepared.height)
         try {
-            return when (script) {
-                "chinese" -> runRecognizer(chineseRecognizer, prepared, bitmap, scaleX, scaleY, "MLKit ZH")
-                "japanese" -> runRecognizer(japaneseRecognizer, prepared, bitmap, scaleX, scaleY, "MLKit JA")
-                "korean" -> runRecognizer(koreanRecognizer, prepared, bitmap, scaleX, scaleY, "MLKit KO")
-                "latin" -> runRecognizer(latinRecognizer, prepared, bitmap, scaleX, scaleY, "MLKit Latin")
-                else -> {
-                    // Auto mode: Chinese recognizer handles BOTH Chinese & Latin/English cleanly,
-                    // with Latin fallback for sharper European diacritics!
-                    val primary = runRecognizer(latinRecognizer, prepared, bitmap, scaleX, scaleY, "MLKit Auto")
-                    if (primary.fullText.length >= 2) {
-                        primary
-                    } else {
-                        val cjk = runRecognizer(chineseRecognizer, prepared, bitmap, scaleX, scaleY, "MLKit CJK")
-                        if (cjk.fullText.isNotBlank()) cjk else primary
-                    }
-                }
-            }
+            return runRecognizer(latinRecognizer, prepared, bitmap, scaleX, scaleY, "MLKit Latin")
         } finally {
             if (prepared !== bitmap) {
                 prepared.recycle()
@@ -131,9 +103,6 @@ class OcrProcessor {
 
     fun close() {
         runCatching { latinRecognizer.close() }
-        runCatching { chineseRecognizer.close() }
-        runCatching { japaneseRecognizer.close() }
-        runCatching { koreanRecognizer.close() }
     }
 
     companion object {

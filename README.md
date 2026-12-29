@@ -1,6 +1,6 @@
 # Gaïa Translate
 
-**Gaïa Translate** est un traducteur d'écran pour Windows, en français. Il permet de sélectionner une zone de l'écran — bulle de manga/manhwa, message Discord, sous-titres, texte dans un jeu ou une application — et d'afficher la traduction dans une petite bulle, sans enregistrer de capture d'écran sur le disque.
+**Gaïa Translate** est un traducteur d'écran en français, pour **Windows** et **Android**. Il permet de sélectionner une zone de l'écran — bulle de manga/manhwa, message Discord, sous-titres, texte dans un jeu ou une application — et d'afficher la traduction dans une petite bulle, sans enregistrer de capture d'écran sur le disque.
 
 Il est **basé sur [SnapTranslate](https://github.com/ttamng97/SnapTranslate)**, créé par **ttamng97**, et distribué sous **licence MIT** (voir [LICENSE](LICENSE), conservée telle quelle). Merci à l'auteur d'origine pour la base : sélection de zone, cadre Live, traduction par-dessus, OCR et icône près de l'horloge Windows.
 
@@ -37,6 +37,16 @@ La bulle et le cadre Live affichent toujours un **badge moteur** indiquant ce qu
 
 Le nettoyage Discord retire le pseudo et l'heure en début de ligne ainsi que les dates seules avant traduction. Pour un meilleur résultat, cadrer surtout le texte, sans les avatars.
 
+
+## Version Android
+
+Bulle flottante par-dessus les autres applications, traduction d'une zone et **mode Live léger** (le cadre retraduit quand le texte change), **sans IA locale** pour rester léger sur téléphone : OCR local **latin uniquement**, traduction en ligne **Google Translate** puis **MyMemory** en secours, badge moteur affiché. Appui long sur la bulle (~0,6 s) pour l'éteindre sans retourner dans l'application.
+
+- **Testée et fonctionnelle sur un Samsung Galaxy S24 Ultra le 29 décembre 2026** (version `0.1.2-test`, ~12,7 Mio).
+- L'application n'est **pas référencée sur le Google Play Store**. L'APK officiel sera publié dans les **GitHub Releases** de ce dépôt au passage en public ; il n'est pas stocké dans l'arborescence du dépôt.
+- Procédure complète d'installation hors Play Store (autorisation par source, avertissement Play Protect, superposition/notifications/capture d'écran, vérification SHA256, retrait de l'autorisation, désinstallation) : [`docs/INSTALLATION-ANDROID.md`](docs/INSTALLATION-ANDROID.md).
+- Limites Android : OCR latin uniquement, réseau requis, qualité Google/MyMemory (pas l'IA vision Windows), cadre Live fixe si la page défile.
+
 ## Installation (Windows)
 
 Prérequis : Windows 10/11 et Python 3.10 ou plus récent.
@@ -61,7 +71,7 @@ Double-cliquer **`creer-exe.bat`** : il fabrique `dist\GaiaTranslate.exe` avec P
 ## Limites connues
 
 - **Windows d'abord** : c'est la version utilisée et testée au quotidien.
-- **Android expérimental et incomplet dans ce dépôt** : le code hérité de SnapTranslate est présent et son interface a été traduite, mais le fichier binaire `android/gradle/wrapper/gradle-wrapper.jar` n'est pas inclus ; la compilation Android n'est donc pas complète telle quelle depuis ce dépôt.
+- **Android testé sur un seul appareil** : fonctionnel sur Samsung Galaxy S24 Ultra (29 décembre 2026, `0.1.2-test`) ; autres téléphones non testés. Le fichier binaire `android/gradle/wrapper/gradle-wrapper.jar` n'est pas inclus dans ce dépôt ; le régénérer avec Gradle 8.11.1 pour compiler depuis un clone (voir `RELEASE-CHECKLIST.md`).
 - **Ollama optionnel** : l'IA vision locale demande l'installation d'Ollama et le téléchargement du modèle `qwen2.5vl:7b` (plusieurs gigaoctets, carte graphique recommandée). Sans elle, le secours OCR + traduction classique reste disponible.
 - **Alt+T sans IA locale** : volontairement rapide, français → anglais, via traduction classique.
 - **Exécutable non signé** : `creer-exe.bat` fabrique un `.exe` local non signé ; Windows Defender / SmartScreen peuvent afficher un avertissement. Ne lancez un exécutable que si vous l'avez fabriqué vous-même depuis ce code ou téléchargé depuis ce dépôt officiel.
@@ -83,7 +93,7 @@ Voir aussi [SECURITY.md](SECURITY.md) pour signaler un problème sans exposer de
 - `app/` : application Windows (interface PySide6/Qt, OCR, traduction, raccourcis).
 - `main.py` : point d'entrée.
 - `installer.bat`, `lancer.bat`, `installer-ia-locale.bat`, `creer-exe.bat` : installation, lancement et fabrication de l'exécutable.
-- `android/` : code Android hérité de SnapTranslate, interface traduite en français ; ce n'est pas la version utilisée au quotidien (le fichier binaire `gradle-wrapper.jar` n'est pas inclus dans ce dépôt, la compilation Android n'y est donc pas complète telle quelle).
+- `android/` : application Android (bulle flottante, mode Live léger sans IA, appui long pour éteindre la bulle), testée sur Galaxy S24 Ultra ; le binaire `gradle-wrapper.jar` n'est pas inclus, le régénérer avec Gradle 8.11.1. Installation hors Play Store : [`docs/INSTALLATION-ANDROID.md`](docs/INSTALLATION-ANDROID.md).
 - `tests/` : tests automatisés.
 - `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md` : sécurité, contribution et journal des changements.
 - `RELEASE-CHECKLIST.md` et `docs/` : checklist de publication, captures attendues et brouillon de notes de version.

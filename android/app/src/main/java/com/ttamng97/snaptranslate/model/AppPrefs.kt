@@ -99,23 +99,19 @@ class AppPrefs(context: Context) {
 
     companion object {
         val TARGET_LANGUAGES = listOf(
-            "vi" to "Vietnamien",
+            "fr" to "Français",
             "en" to "English",
+            "vi" to "Vietnamien",
             "zh-CN" to "Chinois simplifié",
             "ja" to "Japonais",
             "ko" to "Coréen",
-            "fr" to "Français",
             "de" to "Deutsch",
             "ru" to "Русский",
             "th" to "ไทย"
         )
 
         val OCR_SCRIPTS = listOf(
-            "auto" to "Automatique (anglais / latin + chinois)",
-            "latin" to "Latin (anglais / vietnamien / français / allemand)",
-            "chinese" to "Chinois",
-            "japanese" to "Japonais",
-            "korean" to "Coréen"
+            "latin" to "Latin (anglais / français / allemand)"
         )
     }
 }
