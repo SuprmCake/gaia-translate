@@ -4,6 +4,8 @@
 
 ## 1. E-mail privé GitHub (bloquant)
 
+- [ ] Vérification en cours (29 décembre 2026) : commit test pour confirmer que les nouveaux commits utilisent bien l'adresse noreply GitHub. Résultat à noter ici après contrôle, sans recopier d'adresse personnelle.
+
 Les commits existants portent l'adresse e-mail du compte GitHub comme auteur. En public, elle devient visible dans l'historique.
 
 1. GitHub → photo de profil → **Settings** → **Emails**.
