@@ -26,3 +26,22 @@ android/.cxx/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Gaïa Translate — publication
+.env
+.env.*
+!.env.example
+dist/
+build/
+*.spec
+*.exe
+*.dll
+*.zip
+*.db
+*.sqlite*
+config.local.json
+captures/
+screenshots-private/
+.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*

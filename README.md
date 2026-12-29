@@ -4,6 +4,17 @@
 
 Il est **basé sur [SnapTranslate](https://github.com/ttamng97/SnapTranslate)**, créé par **ttamng97**, et distribué sous **licence MIT** (voir [LICENSE](LICENSE), conservée telle quelle). Merci à l'auteur d'origine pour la base : sélection de zone, cadre Live, traduction par-dessus, OCR et icône près de l'horloge Windows.
 
+## Captures d'écran
+
+> Captures à ajouter avant publication publique (aucune capture inventée ici) :
+> 1. Bulle Alt+X sur un texte anglais, avec badge moteur visible.
+> 2. Cadre Live Alt+W sur des sous-titres ou un message.
+> 3. Traduction par-dessus Alt+Z.
+> 4. Réglages en français, sans clé API visible.
+> 5. Icône près de l'horloge Windows et menu associé.
+>
+> Masquer pseudos, messages privés et toute donnée personnelle avant publication.
+
 ## Raccourcis clavier
 
 | Raccourci | Fonction |
@@ -47,6 +58,26 @@ Double-cliquer **`creer-exe.bat`** : il fabrique `dist\GaiaTranslate.exe` avec P
 - Les moteurs de secours en ligne (traduction classique, ou IA texte si une clé est renseignée) ne reçoivent que le texte reconnu.
 - Les fenêtres protégées contre la capture (DRM, applications bancaires, etc.) apparaissent en noir : Gaïa Translate le signale et ne contourne aucune protection.
 
+## Limites connues
+
+- **Windows d'abord** : c'est la version utilisée et testée au quotidien.
+- **Android expérimental et incomplet dans ce dépôt** : le code hérité de SnapTranslate est présent et son interface a été traduite, mais le fichier binaire `android/gradle/wrapper/gradle-wrapper.jar` n'est pas inclus ; la compilation Android n'est donc pas complète telle quelle depuis ce dépôt.
+- **Ollama optionnel** : l'IA vision locale demande l'installation d'Ollama et le téléchargement du modèle `qwen2.5vl:7b` (plusieurs gigaoctets, carte graphique recommandée). Sans elle, le secours OCR + traduction classique reste disponible.
+- **Alt+T sans IA locale** : volontairement rapide, français → anglais, via traduction classique.
+- **Exécutable non signé** : `creer-exe.bat` fabrique un `.exe` local non signé ; Windows Defender / SmartScreen peuvent afficher un avertissement. Ne lancez un exécutable que si vous l'avez fabriqué vous-même depuis ce code ou téléchargé depuis ce dépôt officiel.
+- **Qualité variable** : OCR et traduction dépendent de la netteté du texte, de la police, du contraste et du moteur. Cadrer surtout le texte, sans avatars ni décor, améliore le résultat.
+- **Noms internes hérités** : certains noms de classes, packages Android et anciens lanceurs `Run_SnapTranslate*` conservent le nom SnapTranslate pour ne pas casser le code d'origine ; le nom affiché à l'utilisateur est Gaïa Translate.
+
+## Services tiers et confidentialité des captures
+
+- **IA vision locale (Ollama, `localhost`)** : l'image de la zone sélectionnée est traitée sur votre machine.
+- **Traduction classique en ligne** (secours et Alt+T) : le **texte reconnu** peut être envoyé à Google Translate ou MyMemory selon disponibilité. N'y envoyez pas de texte confidentiel.
+- **IA texte optionnelle** : si vous renseignez une clé API dans les Réglages, le texte reconnu peut être envoyé au fournisseur configuré (par défaut une API compatible Groq). La clé reste stockée localement ; ne la partagez jamais.
+- **Synthèse vocale** : la lecture à voix haute peut utiliser un service en ligne selon la langue.
+- Les captures de zone sont traitées en mémoire vive et ne sont pas enregistrées comme images sur le disque par Gaïa Translate. L'historique local, s'il est activé, ne conserve que du texte sur votre machine.
+
+Voir aussi [SECURITY.md](SECURITY.md) pour signaler un problème sans exposer de données sensibles.
+
 ## Structure du dépôt
 
 - `app/` : application Windows (interface PySide6/Qt, OCR, traduction, raccourcis).
@@ -54,6 +85,7 @@ Double-cliquer **`creer-exe.bat`** : il fabrique `dist\GaiaTranslate.exe` avec P
 - `installer.bat`, `lancer.bat`, `installer-ia-locale.bat`, `creer-exe.bat` : installation, lancement et fabrication de l'exécutable.
 - `android/` : code Android hérité de SnapTranslate, interface traduite en français ; ce n'est pas la version utilisée au quotidien (le fichier binaire `gradle-wrapper.jar` n'est pas inclus dans ce dépôt, la compilation Android n'y est donc pas complète telle quelle).
 - `tests/` : tests automatisés.
+- `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md` : sécurité, contribution et journal des changements.
 - `LISEZ-MOI-GAIA.txt` et `LISEZ-MOI-IA-LOCALE.txt` : aide-mémoire d'installation.
 
 ## Licence et crédit
