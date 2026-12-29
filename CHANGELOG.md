@@ -6,6 +6,7 @@
 - Ajout de `SECURITY.md`, `CONTRIBUTING.md`, modèles d'issues et de pull request.
 - `.gitignore` renforcé (environnements, builds, exécutables, bases locales, fichiers d'environnement).
 - Audit de publication : aucun secret, e-mail, chemin local ou donnée personnelle détecté dans les fichiers du dépôt.
+- Finitions avant publication : `RELEASE-CHECKLIST.md` (e-mail privé GitHub, décision historique, Android expérimental, test d'installation fraîche), `docs/captures/` (captures réelles attendues, aucune fausse capture) et brouillon de notes `v0.1.0`. Dépôt toujours privé.
 
 ## Version française Gaïa Translate
 

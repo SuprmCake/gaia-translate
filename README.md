@@ -13,7 +13,7 @@ Il est **basé sur [SnapTranslate](https://github.com/ttamng97/SnapTranslate)**,
 > 4. Réglages en français, sans clé API visible.
 > 5. Icône près de l'horloge Windows et menu associé.
 >
-> Masquer pseudos, messages privés et toute donnée personnelle avant publication.
+> Masquer pseudos, messages privés et toute donnée personnelle avant publication. Noms de fichiers attendus et consignes : [`docs/captures/LISEZ-MOI.md`](docs/captures/LISEZ-MOI.md).
 
 ## Raccourcis clavier
 
@@ -86,6 +86,7 @@ Voir aussi [SECURITY.md](SECURITY.md) pour signaler un problème sans exposer de
 - `android/` : code Android hérité de SnapTranslate, interface traduite en français ; ce n'est pas la version utilisée au quotidien (le fichier binaire `gradle-wrapper.jar` n'est pas inclus dans ce dépôt, la compilation Android n'y est donc pas complète telle quelle).
 - `tests/` : tests automatisés.
 - `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md` : sécurité, contribution et journal des changements.
+- `RELEASE-CHECKLIST.md` et `docs/` : checklist de publication, captures attendues et brouillon de notes de version.
 - `LISEZ-MOI-GAIA.txt` et `LISEZ-MOI-IA-LOCALE.txt` : aide-mémoire d'installation.
 
 ## Licence et crédit
