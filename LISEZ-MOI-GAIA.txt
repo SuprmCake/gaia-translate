@@ -1,0 +1,8 @@
+Gaïa Translate - basé sur SnapTranslate (licence MIT, voir LICENSE)
+
+1. Lance installer.bat
+2. Lance lancer.bat
+3. Icône près de l’horloge Windows
+4. Alt+X traduire une zone, Alt+W sélection/live, Alt+T réponse, Alt+C OCR
+
+Interface traduite en français, langue cible Français, source English par défaut.

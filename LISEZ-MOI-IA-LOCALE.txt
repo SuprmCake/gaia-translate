@@ -1,0 +1,6 @@
+IA vision locale Gaïa Translate
+1. Double-clique installer-ia-locale.bat
+2. Attends le telechargement du modele qwen2.5vl:7b
+3. Lance lancer.bat
+4. Alt+X sur une bulle manga ou message Discord
+Le badge doit afficher IA vision locale.
