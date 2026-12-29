@@ -16,7 +16,7 @@ class AppPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("snap_translate_prefs", Context.MODE_PRIVATE)
 
     var targetLang: String
-        get() = prefs.getString("target_lang", "vi") ?: "vi"
+        get() = prefs.getString("target_lang", "fr") ?: "fr"
         set(value) = prefs.edit().putString("target_lang", value).apply()
 
     var secondaryLang: String
@@ -81,7 +81,7 @@ class AppPrefs(context: Context) {
                         HistoryItem(
                             timestamp = obj.optLong("ts"),
                             sourceLang = obj.optString("sl", "auto"),
-                            targetLang = obj.optString("tl", "vi"),
+                            targetLang = obj.optString("tl", "fr"),
                             original = obj.optString("orig"),
                             translated = obj.optString("trans")
                         )
@@ -99,11 +99,11 @@ class AppPrefs(context: Context) {
 
     companion object {
         val TARGET_LANGUAGES = listOf(
-            "vi" to "Tiếng Việt",
+            "vi" to "Vietnamien",
             "en" to "English",
-            "zh-CN" to "中文 (Giản thể)",
-            "ja" to "日本語 (Nhật)",
-            "ko" to "한국어 (Hàn)",
+            "zh-CN" to "Chinois simplifié",
+            "ja" to "Japonais",
+            "ko" to "Coréen",
             "fr" to "Français",
             "de" to "Deutsch",
             "ru" to "Русский",
@@ -111,11 +111,11 @@ class AppPrefs(context: Context) {
         )
 
         val OCR_SCRIPTS = listOf(
-            "auto" to "Tự động (Anh / Latin + Trung)",
-            "latin" to "Latin (Anh / Việt / Pháp / Đức)",
-            "chinese" to "Tiếng Trung (Chinese)",
-            "japanese" to "Tiếng Nhật (Japanese)",
-            "korean" to "Tiếng Hàn (Korean)"
+            "auto" to "Automatique (anglais / latin + chinois)",
+            "latin" to "Latin (anglais / vietnamien / français / allemand)",
+            "chinese" to "Chinois",
+            "japanese" to "Japonais",
+            "korean" to "Coréen"
         )
     }
 }

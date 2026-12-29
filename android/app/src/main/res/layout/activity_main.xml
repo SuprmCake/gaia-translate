@@ -15,7 +15,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="✦ SnapTranslate"
+            android:text="✦ Gaïa Translate"
             android:textColor="@color/accent_cyan"
             android:textSize="26sp"
             android:textStyle="bold" />
@@ -24,7 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Khoanh vùng dịch mượt trên màn hình · OCR offline ML Kit · Không lưu ảnh chụp"
+            android:text="Traduire une zone de l'écran · OCR hors ligne ML Kit · Aucune capture enregistrée"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
@@ -41,7 +41,7 @@
                 android:id="@+id/tvServiceStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="● Bong bóng dịch nổi đang tắt"
+                android:text="● Bulle de traduction flottante : éteinte"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -51,7 +51,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="1. Quyền hiển thị trên ứng dụng khác: Chưa cấp"
+                android:text="1. Affichage par-dessus les autres applications : non autorisé"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp" />
 
@@ -60,7 +60,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:layout_marginTop="14dp"
-                android:text="Bật Bong Bóng Dịch Nổi"
+                android:text="Activer la bulle de traduction"
                 android:textColor="#082F49"
                 android:textStyle="bold"
                 app:backgroundTint="@color/accent_cyan"
@@ -72,7 +72,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Mở cài đặt cấp quyền Hiển thị nổi"
+                android:text="Ouvrir les réglages d'autorisation d'affichage flottant"
                 android:textColor="@color/accent_cyan"
                 app:cornerRadius="12dp"
                 app:strokeColor="@color/accent_cyan" />
@@ -90,7 +90,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Cấu hình dịch &amp; OCR"
+                android:text="Réglages de traduction et OCR"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -99,7 +99,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="Ngôn ngữ dịch đích"
+                android:text="Langue de traduction cible"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
@@ -113,7 +113,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="Bộ nhận diện chữ offline (ML Kit)"
+                android:text="Moteur de reconnaissance de texte hors ligne (ML Kit)"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
@@ -128,7 +128,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="Mặc định Dịch đè tại chỗ (AR Overlay)"
+                android:text="Traduction par-dessus par défaut"
                 android:textColor="@color/text_primary" />
 
             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -136,7 +136,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Dịch đảo thông minh (Việt ⇄ Anh tự động)"
+                android:text="Inversion intelligente (français ⇄ anglais automatique)"
                 android:textColor="@color/text_primary" />
         </LinearLayout>
 
@@ -159,7 +159,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="📜 Lịch sử dịch gần đây"
+                    android:text="📜 Historique de traduction récent"
                     android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -169,7 +169,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:padding="6dp"
-                    android:text="Xóa"
+                    android:text="Effacer"
                     android:textColor="@color/accent_cyan"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -187,7 +187,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:layout_marginBottom="20dp"
-            android:text="Lưu ý: Ảnh vùng khoanh chỉ đọc tạm trong RAM rồi hủy ngay, không lưu vào Thư viện ảnh. Ứng dụng dùng MediaProjection chuẩn Android nên tôn trọng cơ chế FLAG_SECURE/DRM."
+            android:text="Note : la zone sélectionnée n'est lue qu'en mémoire vive puis effacée aussitôt, sans enregistrement dans la galerie. L'application utilise MediaProjection, l'API Android standard, et respecte les protections FLAG_SECURE/DRM."
             android:textColor="@color/text_secondary"
             android:textSize="11.5sp" />
 

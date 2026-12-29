@@ -78,13 +78,13 @@ class SettingsDialog(QDialog):
         winocr_row.addWidget(self._winocr_combo, 1)
 
         add_lang_btn = QPushButton("+ Langue Windows")
-        add_lang_btn.setToolTip("Mở Windows Settings để cài thêm gói OCR Nhật / Hàn / Pháp...")
+        add_lang_btn.setToolTip("Ouvrir les paramètres Windows pour ajouter un pack OCR (japonais, coréen, français...)")
         add_lang_btn.clicked.connect(lambda: os.startfile("ms-settings:regionlanguage"))
         winocr_row.addWidget(add_lang_btn)
         form.addRow("Langue Windows OCR :", winocr_row)
 
         self._hk_snip = QLineEdit(config.hotkey_snip)
-        self._hk_snip.setPlaceholderText("Exemple : Alt+X hoặc Ctrl+Alt+Q")
+        self._hk_snip.setPlaceholderText("Exemple : Alt+X ou Ctrl+Alt+Q")
         form.addRow("Raccourci traduction rapide :", self._hk_snip)
 
         self._hk_inplace = QLineEdit(config.hotkey_inplace)
@@ -133,8 +133,8 @@ class SettingsDialog(QDialog):
         layout.addWidget(self._autostart_cb)
 
         note = QLabel(
-            "Ảnh vùng chọn chỉ xử lý tạm trên RAM và tự hủy ngay, không lưu ra ổ cứng.\n"
-            "Ứng dụng dùng API chuẩn Windows nên tuân thủ cơ chế bảo vệ chống chụp (DRM/HDCP)."
+            "La zone sélectionnée n'est traitée qu'en mémoire vive, puis effacée aussitôt, sans enregistrement sur le disque.\n"
+            "L'application utilise les API Windows standard et respecte les protections anti-capture (DRM/HDCP)."
         )
         note.setWordWrap(True)
         note.setStyleSheet("color: #94A3B8; font-size: 11px; padding-top: 2px;")

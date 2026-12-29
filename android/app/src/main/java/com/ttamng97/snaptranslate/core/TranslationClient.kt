@@ -64,7 +64,7 @@ class TranslationClient(private val cacheCapacity: Int = 150) {
         val result = translateGoogleClients5(text, targetLang, sourceLang)
             ?: translateGoogleGtx(text, targetLang, sourceLang)
             ?: translateMyMemory(text, targetLang, sourceLang)
-            ?: throw RuntimeException("Không thể kết nối dịch vụ dịch thuật. Kiểm tra mạng Internet.")
+            ?: throw RuntimeException("Impossible de joindre le service de traduction. Vérifie ta connexion Internet.")
 
         synchronized(cacheLock) {
             cache[key] = result

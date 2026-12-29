@@ -1,102 +1,61 @@
-# ✦ SnapTranslate — Khoanh vùng dịch mượt trên Windows & Android
+# Gaïa Translate
 
-**SnapTranslate** là bộ ứng dụng dịch màn hình mã nguồn mở (Windows PC + Android) được thiết kế để khắc phục những điểm chưa tối ưu của các công cụ hiện có: **khoanh vùng cực mượt không lưu file ảnh chụp, không cần API key, hỗ trợ dịch đè trực tiếp tại chỗ (AR Overlay), tự nhận diện bố cục khung chat (Telegram/Discord/Slack), dịch đảo thông minh Việt ⇄ Anh, OCR offline và phát âm TTS tích hợp sẵn.**
+**Gaïa Translate** est un traducteur d'écran pour Windows, en français. Il permet de sélectionner une zone de l'écran — bulle de manga/manhwa, message Discord, sous-titres, texte dans un jeu ou une application — et d'afficher la traduction dans une petite bulle, sans enregistrer de capture d'écran sur le disque.
 
----
+Il est **basé sur [SnapTranslate](https://github.com/ttamng97/SnapTranslate)**, créé par **ttamng97**, et distribué sous **licence MIT** (voir [LICENSE](LICENSE), conservée telle quelle). Merci à l'auteur d'origine pour la base : sélection de zone, cadre Live, traduction par-dessus, OCR et icône près de l'horloge Windows.
 
-## Tại sao tạo SnapTranslate? (Những điểm tối ưu hơn công cụ hiện có)
+## Raccourcis clavier
 
-| Tính năng | Pot / Capture2Text | OverTranslate / Translumo | **SnapTranslate v2.0** |
-|---|:---:|:---:|:---:|
-| Dùng ngay **không cần API key** | Cần cấu hình thêm cho dịch/OCR tốt | Thường cần chọn/tải thêm model | **Sẵn dùng 100% miễn phí** |
-| **Không lưu ảnh chụp** (thuần RAM) | Có | Có | **Thuần RAM 100%, tự hủy ngay** |
-| **Lớp phủ live không đóng băng** + bấm `Space` để đóng băng tức thì | Đóng băng màn hình | Chỉ 1 chế độ | **Cả 2 chế độ chuyển đổi bằng `Space`** |
-| **Dịch đè tại chỗ (In-Place AR)** tự lấy màu nền & tương phản WCAG | Không / hạn chế | Có (chủ yếu khung chữ nhật) | **Có cả Windows (`Alt+Z`) & Android** |
-| **Tự nhận diện hội thoại Chat** (Telegram/Discord/Slack: tách tên màu, reply, giờ, lọc avatar) | Không | Không | **Có (render thẻ chat phân màu đẹp)** |
-| **Dịch đảo thông minh Việt ⇄ Anh** (khoanh tiếng Việt tự dịch sang Anh) | Không mặc định | Không | **Bật sẵn, hoạt động cả Windows & Android** |
-| **Tự đổi phím tắt tránh trùng** khi app khác chiếm sẵn | Báo lỗi thủ công | Báo lỗi thủ công | **Tự chuyển sang phím dự phòng trống** |
-| **Đa nền tảng Windows + Android** chung trải nghiệm | Chủ yếu Desktop | Chỉ Windows | **Windows Desktop + Native Android Kotlin** |
+| Raccourci | Fonction |
+|---|---|
+| **Alt+X** | Sélectionner une zone et traduire (bulle de résultat) |
+| **Alt+W** | Cadre **Live** : placer un cadre sur le texte, la traduction se met à jour quand le texte change |
+| **Alt+Z** | Traduire **par-dessus** le texte d'origine, directement à l'écran |
+| **Alt+C** | OCR : copier le texte reconnu dans le presse-papiers, sans traduire |
+| **Alt+T** | Traduire sa propre réponse : écrire en français, sélectionner le texte, **Alt+T** le traduit en anglais et le remplace sur place |
 
----
+Pendant une sélection, **Espace** gèle l'écran pour capturer un texte qui défile (sous-titres, par exemple).
 
-## Kiến trúc tổng thể
+## Moteurs de traduction et badge moteur
 
-```mermaid
-flowchart LR
-    A["Khoanh vùng màn hình (Live / Freeze)"] --> B["Đọc pixel thuần RAM\n(mss Win32 / MediaProjection Android)"]
-    B --> C{"Kiểm tra vùng bảo vệ\n(DRM / FLAG_SECURE)"}
-    C -- "Khung đen" --> D["Thông báo rõ cho người dùng"]
-    C -- "Hợp lệ" --> E["OCR Offline Cục Bộ\n(RapidOCR + WinRT OCR / ML Kit v2)"]
-    E --> F["Phân tích bố cục\n(Chat Bubble / Khối văn bản + màu nền WCAG)"]
-    F --> G["Dịch đa nguồn + Auto-Flip VI⇄EN\n(Google Translate + MyMemory + Cache)"]
-    G --> H["Hiển thị mượt\n(Thẻ nổi / Dịch đè AR / Khung Live / TTS / Lịch sử)"]
-```
+La bulle et le cadre Live affichent toujours un **badge moteur** indiquant ce qui a réellement traduit, par exemple `IA vision locale`, `RapidOCR · Google Translate`, ou la raison de l'échec si un moteur n'a pas répondu. Pas de repli silencieux : on voit quel moteur a travaillé.
 
----
+- **Alt+X et Live (Alt+W)** : **IA vision locale** via [Ollama](https://ollama.com) avec le modèle **`qwen2.5vl:7b`**, qui lit directement l'image de la zone sélectionnée (utile pour les bulles de manga/manhwa et les messages Discord, où il ignore pseudos, horaires et décor). Si la vision locale échoue, secours OCR local + traduction classique, avec le badge qui l'indique.
+- **Alt+T (écriture)** : traduction rapide **sans IA locale**, français → anglais forcé, pour répondre vite dans un chat.
+- Une clé API IA gratuite peut être renseignée **localement dans les Réglages** pour la traduction de texte ; elle reste sur la machine de l'utilisateur. **Aucune clé n'est présente dans ce dépôt.**
 
-## 1. Phiên bản Windows PC (`app/`, `main.py`)
+Le nettoyage Discord retire le pseudo et l'heure en début de ligne ainsi que les dates seules avant traduction. Pour un meilleur résultat, cadrer surtout le texte, sans les avatars.
 
-### Tính năng chính
-- **`Alt + X` — Khoanh vùng dịch nhanh (Thẻ nổi Fluent Glass)**: Kéo khoanh mượt trên mọi màn hình (chuẩn pixel ở mọi tỷ lệ DPI 100%/125%/150%/200% và đa màn hình).
-- **`Alt + Z` — Dịch đè trực tiếp tại chỗ (In-Place AR Overlay)**: Tự đo màu nền cục bộ từng khối chữ, tính độ tương phản WCAG và vẽ bản dịch đè khít lên chữ gốc (rất hợp đọc manga, web, phần mềm nước ngoài).
-- **`Alt + W` — Khung dịch trực tiếp (Live Pin Frame)**: Khung trong suốt có thể kéo/co giãn đặt lên phụ đề video hoặc hội thoại game; chỉ OCR & dịch lại khi pixel thay đổi (~0% CPU khi chữ đứng yên).
-- **`Alt + C` — OCR Copy nhanh**: Khoanh vùng để lấy chữ gốc và copy ngay vào clipboard (nhanh & đa ngôn ngữ hơn PowerToys Text Extractor).
-- **Nhấn `Space` khi đang khoanh**: Đóng băng/mở băng khung hình ngay trong RAM để khoanh phụ đề đang chạy mà không lưu ảnh.
-- **Tự nhận diện khung Chat (Telegram, Discord, Slack)**: Tự tách tên người gửi giữ đúng màu, lọc chữ cái avatar cột trái, giữ trích dẫn reply và giờ gửi thành các thẻ hội thoại gọn gàng.
-- **OCR kép offline + tăng cường nền tối**: Kết hợp **RapidOCR (PaddleOCR ONNX)** (Anh/Trung/UI) và **Windows WinRT OCR** (~30ms), tự đảo tương phản khi gặp phụ đề nền tối.
-- **Phát âm TTS 1 chạm (`🔊`)**: Nghe đọc cả bản dịch lẫn văn bản gốc (hỗ trợ Tiếng Việt, Anh, Nhật, Trung, Hàn... kèm dự phòng Windows SAPI offline).
-- **Lịch sử dịch cục bộ (`📜`)**: Lưu bằng SQLite tại máy (`history.db`, chỉ lưu chữ), tìm kiếm tức thì và copy 1 chạm.
-- **Khởi động cùng Windows**: Bật/tắt 1 chạm trong Cài đặt (không cần quyền Admin).
+## Installation (Windows)
 
-### Cài đặt & Chạy trên Windows
-Yêu cầu: **Windows 10/11** và **Python 3.10+**.
+Prérequis : Windows 10/11 et Python 3.10 ou plus récent.
 
-```powershell
-git clone https://github.com/ttamng97/SnapTranslate.git
-cd SnapTranslate
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+1. Double-cliquer **`installer.bat`** (crée l'environnement Python local et installe les dépendances).
+2. Pour l'IA vision locale : double-cliquer **`installer-ia-locale.bat`** (installe Ollama et télécharge le modèle `qwen2.5vl:7b`).
+3. Double-cliquer **`lancer.bat`** : Gaïa Translate démarre discrètement, avec son icône près de l'horloge Windows.
 
-- Chạy ẩn gọn dưới khay hệ thống (không hiện cửa sổ console): nháy đúp **`Run_SnapTranslate.vbs`**.
-- Chạy kèm log debug: **`Run_SnapTranslate_Debug.bat`**.
-- Chạy kiểm thử tự động:
-  ```powershell
-  .\.venv\Scripts\python.exe tests\test_core.py
-  ```
+Langue cible par défaut : **français** ; langue source par défaut : **anglais** (détection possible dans les Réglages).
 
----
+## Créer un exécutable
 
-## 2. Phiên bản Android (`android/`)
+Double-cliquer **`creer-exe.bat`** : il fabrique `dist\GaiaTranslate.exe` avec PyInstaller. C'est un confort de lancement, pas une amélioration de la traduction. Ollama et le modèle `qwen2.5vl:7b` restent installés séparément sur la machine.
 
-Ứng dụng gốc viết bằng **Kotlin + Material 3**, tối ưu cho Android 8.0 – Android 14+ (`minSdk 26`, `targetSdk 34`).
+## Confidentialité
 
-### Tính năng chính
-- **Bong bóng dịch nổi (`文`)**: Kéo thả tự bám mép màn hình, tự mờ 46% khi không dùng để không che nội dung.
-- **Quick Settings Tile**: Kéo thanh thông báo xuống bấm 1 chạm để bật/tắt bong bóng dịch bất cứ lúc nào.
-- **Chụp 1 khung hình thuần RAM qua `MediaProjection`**: Tương thích chuẩn Android 14 (`foregroundServiceType="mediaProjection"`), cắt đúng vùng khoanh trong RAM rồi giải phóng `Bitmap` ngay — **không lưu bất kỳ ảnh nào vào Thư viện ảnh**.
-- **OCR 100% Offline bằng Google ML Kit v2**: Tích hợp sẵn 4 bộ nhận diện ngay trên máy: **Latin (Anh/Việt/Pháp/Đức)**, **Trung (Chinese)**, **Nhật (Japanese)**, **Hàn (Korean)**.
-- **2 chế độ hiển thị**:
-  - **Thẻ dịch nổi Material Glass**: Hiện gọn gần vùng khoanh, có Copy, Nghe đọc (Android `TextToSpeech`), Xem văn bản gốc, nút chuyển nhanh sang Dịch đè.
-  - **Dịch đè tại chỗ (In-Place AR Overlay)**: Tự lấy màu nền pixel từ khung hình RAM và vẽ bản dịch đè lên từng khối chữ gốc; chạm màn hình để đóng.
-- **Dịch đảo thông minh Việt ⇄ Anh** & **Lịch sử dịch cục bộ** ngay trong giao diện chính.
+- Les zones sélectionnées sont traitées en mémoire vive et ne sont pas enregistrées comme images sur le disque.
+- L'IA vision locale tourne sur la machine (Ollama, `localhost`) : l'image ne part pas sur Internet pour ce moteur.
+- Les moteurs de secours en ligne (traduction classique, ou IA texte si une clé est renseignée) ne reçoivent que le texte reconnu.
+- Les fenêtres protégées contre la capture (DRM, applications bancaires, etc.) apparaissent en noir : Gaïa Translate le signale et ne contourne aucune protection.
 
-### Cài đặt & Build Android
-- Tải file **`.apk`** trực tiếp tại mục **Releases** (hoặc **Actions → Android APK Build**) của repository này để cài thử ngay trên điện thoại.
-- Hoặc tự build bằng Android Studio / Gradle (JDK 17, Android SDK 34):
-  ```bash
-  cd android
-  ./gradlew testDebugUnitTest assembleDebug
-  ```
-  File APK đầu ra: `android/app/build/outputs/apk/debug/app-debug.apk`.
+## Structure du dépôt
 
----
+- `app/` : application Windows (interface PySide6/Qt, OCR, traduction, raccourcis).
+- `main.py` : point d'entrée.
+- `installer.bat`, `lancer.bat`, `installer-ia-locale.bat`, `creer-exe.bat` : installation, lancement et fabrication de l'exécutable.
+- `android/` : code Android hérité de SnapTranslate, interface traduite en français ; ce n'est pas la version utilisée au quotidien (le fichier binaire `gradle-wrapper.jar` n'est pas inclus dans ce dépôt, la compilation Android n'y est donc pas complète telle quelle).
+- `tests/` : tests automatisés.
+- `LISEZ-MOI-GAIA.txt` et `LISEZ-MOI-IA-LOCALE.txt` : aide-mémoire d'installation.
 
-## Quyền riêng tư & Giới hạn kỹ thuật (DRM / Chống chụp)
-- **Không lưu ảnh chụp màn hình**: Cả Windows lẫn Android chỉ xử lý vùng ảnh tạm trên RAM và hủy ngay sau khi OCR xong.
-- **Tôn trọng cơ chế bảo vệ hệ điều hành**: Ứng dụng chỉ dùng các API hợp lệ của hệ điều hành (`mss`/GDI trên Windows, `MediaProjection` trên Android). Các cửa sổ bật bảo vệ chống chụp hoặc DRM (`WDA_EXCLUDEFROMCAPTURE`, `FLAG_SECURE`, HDCP/Widevine như app ngân hàng, Netflix, phần mềm thi cử) sẽ trả về vùng đen và ứng dụng sẽ thông báo rõ — **không** can thiệp hay vượt qua lớp bảo vệ của hệ điều hành.
+## Licence et crédit
 
----
-
-## Giấy phép
-Phát hành theo giấy phép **MIT** — xem chi tiết tại [LICENSE](LICENSE).
+Basé sur **SnapTranslate** de **ttamng97**, sous licence **MIT**. Le fichier [LICENSE](LICENSE) d'origine est conservé, comme l'exige la licence. Les adaptations Gaïa Translate (interface française, IA vision locale Ollama, Alt+T, badge moteur, nettoyage Discord) sont ajoutées par-dessus cette base.

@@ -256,7 +256,7 @@ class LiveTranslateFrame(QWidget):
                         "",
                         "",
                         "Zone noire / protégée",
-                        "Không đọc được nội dung (vùng đen hoặc ứng dụng bật bảo vệ chống chụp).",
+                        "Contenu illisible (zone noire ou application protégée contre la capture).",
                     )
                     return
 

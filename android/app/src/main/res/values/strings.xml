@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SnapTranslate</string>
-    <string name="notif_channel_name">Bong bóng dịch nổi</string>
-    <string name="notif_title">SnapTranslate đang sẵn sàng</string>
-    <string name="notif_text">Chạm bong bóng 文 trên màn hình để khoanh vùng dịch (không lưu ảnh).</string>
+    <string name="app_name">Gaïa Translate</string>
+    <string name="notif_channel_name">Bulle de traduction flottante</string>
+    <string name="notif_title">Gaïa Translate est prêt</string>
+    <string name="notif_text">Touche la bulle à l'écran pour sélectionner une zone à traduire (aucune capture enregistrée).</string>
 </resources>

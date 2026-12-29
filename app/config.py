@@ -10,11 +10,11 @@ APP_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = APP_DIR / "config.json"
 
 TARGET_LANGUAGES: list[tuple[str, str]] = [
-    ("vi", "Tiếng Việt"),
+    ("vi", "Vietnamien"),
     ("en", "English"),
-    ("zh-CN", "中文 (Giản thể)"),
-    ("ja", "日本語 (Nhật)"),
-    ("ko", "한국어 (Hàn)"),
+    ("zh-CN", "Chinois simplifié"),
+    ("ja", "Japonais"),
+    ("ko", "Coréen"),
     ("fr", "Français"),
     ("de", "Deutsch"),
     ("ru", "Русский"),
@@ -28,7 +28,7 @@ SOURCE_LANGUAGES: list[tuple[str, str]] = [
     ("zh-CN", "中文"),
     ("ja", "日本語"),
     ("ko", "한국어"),
-    ("vi", "Tiếng Việt"),
+    ("vi", "Vietnamien"),
     ("fr", "Français"),
     ("de", "Deutsch"),
     ("ru", "Русский"),

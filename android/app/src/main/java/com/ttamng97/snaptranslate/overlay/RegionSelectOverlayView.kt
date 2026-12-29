@@ -191,7 +191,7 @@ class RegionSelectOverlayView(
         canvas.restoreToCount(layer)
 
         // Top HUD hint pill
-        val hint = "✦ Kéo khoanh vùng dịch · Chạm nhẹ để hủy"
+        val hint = "✦ Glisse pour sélectionner la zone à traduire · Touche légèrement pour annuler"
         val pillW = hudTextPaint.measureText(hint) + 34f * density
         val pillH = 38f * density
         val px = (width - pillW) / 2f

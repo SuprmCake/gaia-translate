@@ -98,7 +98,7 @@ class SnapTranslateController(QObject):
         self._register_hotkeys()
         self._tray.showMessage(
             "Gaïa Translate est prêt",
-            f"{self._config.hotkey_snip}: Traduction rapide · {self._config.hotkey_inplace}: Traduire par-dessus tại chỗ · "
+            f"{self._config.hotkey_snip}: Traduction rapide · {self._config.hotkey_inplace}: Traduire par-dessus · "
             f"{self._config.hotkey_live}: Live · {self._config.hotkey_ocr_copy}: OCR Copy",
             QSystemTrayIcon.MessageIcon.Information,
             4000,
@@ -184,7 +184,7 @@ class SnapTranslateController(QObject):
         self._act_live.setText(f"▣ Cadre Live ({self._config.hotkey_live})")
         self._act_ocr.setText(f"📋 OCR copier le texte ({self._config.hotkey_ocr_copy})")
         self._tray.setToolTip(
-            f"Gaïa Translate — {self._config.hotkey_snip} (Dịch) · "
+            f"Gaïa Translate — {self._config.hotkey_snip} (Traduction rapide) · "
             f"{self._config.hotkey_inplace} (Traduire par-dessus) · {self._config.hotkey_live} (Live)"
         )
 
@@ -297,8 +297,8 @@ class SnapTranslateController(QObject):
                         self._snipNotice.emit(
                             job_id,
                             "Zone protégée",
-                            "Không đọc được hình ảnh trong vùng chọn (màn hình đen).\n"
-                            "Cửa sổ này có thể đang bật bảo vệ chống chụp/quay (DRM/HDCP hoặc Windows Display Affinity).",
+                            "Image illisible dans la zone sélectionnée (écran noir).\n"
+                            "Cette fenêtre est peut-être protégée contre la capture (DRM/HDCP ou Windows Display Affinity).",
                         )
                         return
 
@@ -309,8 +309,8 @@ class SnapTranslateController(QObject):
                         self._snipNotice.emit(
                             job_id,
                             "Aucun texte trouvé",
-                            "Không nhận diện được văn bản trong vùng vừa khoanh.\n"
-                            "Thử khoanh rộng hơn một chút hoặc bật đóng băng bằng phím Space khi khoanh.",
+                            "Aucun texte reconnu dans la zone sélectionnée.\n"
+                            "Essaie une zone un peu plus large, ou gèle l'écran avec Espace pendant la sélection.",
                         )
                         return
 
@@ -478,7 +478,7 @@ class SnapTranslateController(QObject):
         QApplication.clipboard().setText(text)
         preview = text[:120] + ("…" if len(text) > 120 else "")
         self._tray.showMessage(
-            f"Đã copy chữ ({engine})",
+            f"Texte copié ({engine})",
             preview,
             QSystemTrayIcon.MessageIcon.Information,
             2800,

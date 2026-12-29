@@ -150,7 +150,7 @@ class FloatingTranslateService : Service() {
             .setContentText(getString(R.string.notif_text))
             .setOngoing(true)
             .setContentIntent(openIntent)
-            .addAction(0, "Tắt bong bóng", stopIntent)
+            .addAction(0, "Éteindre la bulle", stopIntent)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -294,7 +294,7 @@ class FloatingTranslateService : Service() {
             if (bitmap == null) {
                 Toast.makeText(
                     this@FloatingTranslateService,
-                    "Không lấy được khung hình màn hình.",
+                    "Impossible de capturer l'image de l'écran.",
                     Toast.LENGTH_SHORT
                 ).show()
                 return@launch
@@ -304,8 +304,8 @@ class FloatingTranslateService : Service() {
                 if (OcrProcessor.isSolidBlackFrame(bitmap)) {
                     showResultCard(
                         anchor = region,
-                        badge = "Vùng được bảo vệ",
-                        translated = "Không đọc được nội dung (vùng đen).\nỨng dụng này có thể đang bật cờ bảo vệ chống chụp (FLAG_SECURE / DRM).",
+                        badge = "Zone protégée",
+                        translated = "Contenu illisible (zone noire).\nCette application est peut-être protégée contre la capture (FLAG_SECURE / DRM).",
                         original = "",
                         detectedLang = "vi",
                         targetLang = prefs.targetLang,
@@ -322,8 +322,8 @@ class FloatingTranslateService : Service() {
                 if (ocrOutput.fullText.isBlank()) {
                     showResultCard(
                         anchor = region,
-                        badge = "Không thấy chữ",
-                        translated = "Không nhận diện được chữ trong vùng vừa khoanh. Hãy thử khoanh rộng hơn hoặc đổi Bộ OCR (Trung/Nhật/Hàn) trong app.",
+                        badge = "Aucun texte trouvé",
+                        translated = "Aucun texte reconnu dans la zone sélectionnée. Essaie une zone plus large ou change le moteur OCR (chinois/japonais/coréen) dans l'application.",
                         original = "",
                         detectedLang = "vi",
                         targetLang = prefs.targetLang,
@@ -398,7 +398,7 @@ class FloatingTranslateService : Service() {
                 } else {
                     val arrow = if (flipped) "⇄" else "→"
                     val badge = "${detectedSrc.uppercase()} $arrow ${finalTarget.uppercase()}" +
-                        if (flipped) " · Tự đảo" else ""
+                        if (flipped) " · inversé" else ""
                     showResultCard(
                         anchor = region,
                         badge = badge,
@@ -413,8 +413,8 @@ class FloatingTranslateService : Service() {
             } catch (e: Exception) {
                 showResultCard(
                     anchor = region,
-                    badge = "Lỗi xử lý",
-                    translated = e.message ?: "Đã xảy ra lỗi khi dịch.",
+                    badge = "Erreur de traitement",
+                    translated = e.message ?: "Une erreur est survenue pendant la traduction.",
                     original = "",
                     detectedLang = "vi",
                     targetLang = prefs.targetLang,
@@ -475,15 +475,15 @@ class FloatingTranslateService : Service() {
             tvToggleOriginal.setOnClickListener {
                 val show = tvOriginal.visibility != View.VISIBLE
                 tvOriginal.visibility = if (show) View.VISIBLE else View.GONE
-                tvToggleOriginal.text = if (show) "▾ Ẩn văn bản gốc" else "▸ Xem văn bản gốc"
+                tvToggleOriginal.text = if (show) "▾ Masquer le texte original" else "▸ Voir le texte original"
             }
         }
 
         btnCopy.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("SnapTranslate", translated))
-            btnCopy.text = "Đã copy ✓"
-            mainHandler.postDelayed({ btnCopy.text = "Copy dịch" }, 1200)
+            btnCopy.text = "Copié ✓"
+            mainHandler.postDelayed({ btnCopy.text = "Copier la traduction" }, 1200)
         }
 
         btnSpeak.setOnClickListener {

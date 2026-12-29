@@ -138,7 +138,7 @@ class ResultPopup(QWidget):
         orig_hdr.addWidget(self._toggle_orig_btn)
         orig_hdr.addStretch(1)
 
-        self._speak_orig_btn = QPushButton("🔊 Gốc")
+        self._speak_orig_btn = QPushButton("🔊 Original")
         self._speak_orig_btn.setObjectName("LinkBtn")
         self._speak_orig_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._speak_orig_btn.clicked.connect(self._speak_original)

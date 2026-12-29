@@ -63,7 +63,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:lineSpacingExtra="3dp"
-            android:text="Đang nhận diện và dịch..."
+            android:text="Reconnaissance et traduction en cours..."
             android:textColor="#F8FAFC"
             android:textIsSelectable="true"
             android:textSize="15sp" />
@@ -75,7 +75,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="▸ Xem văn bản gốc"
+        android:text="▸ Voir le texte original"
         android:textColor="#7DD3FC"
         android:textSize="12sp" />
 
@@ -106,7 +106,7 @@
             android:background="@drawable/bg_pill_button"
             android:paddingHorizontal="12dp"
             android:paddingVertical="6dp"
-            android:text="Copy dịch"
+            android:text="Copier la traduction"
             android:textColor="#E0F2FE"
             android:textSize="12.5sp"
             android:textStyle="bold" />
@@ -119,7 +119,7 @@
             android:background="@drawable/bg_pill_button"
             android:paddingHorizontal="12dp"
             android:paddingVertical="6dp"
-            android:text="Dịch đè"
+            android:text="Par-dessus"
             android:textColor="#E0F2FE"
             android:textSize="12.5sp" />
 

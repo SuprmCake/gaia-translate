@@ -49,7 +49,7 @@ class MainActivity : AppCompatActivity() {
             binding.root.postDelayed({ refreshUi() }, 350)
             Toast.makeText(
                 this,
-                "Đã bật bong bóng 文! Bạn có thể thu nhỏ app và dịch ở bất kỳ đâu.",
+                "Bulle de traduction activée ! Tu peux réduire l'application et traduire partout.",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -149,7 +149,7 @@ class MainActivity : AppCompatActivity() {
             if (!Settings.canDrawOverlays(this)) {
                 Toast.makeText(
                     this,
-                    "Hãy cấp quyền Hiển thị trên ứng dụng khác trước.",
+                    "Autorise d'abord l'affichage par-dessus les autres applications.",
                     Toast.LENGTH_SHORT
                 ).show()
                 val intent = Intent(
@@ -175,9 +175,9 @@ class MainActivity : AppCompatActivity() {
         val running = FloatingTranslateService.isRunning
 
         binding.tvOverlayPerm.text = if (hasOverlay) {
-            "✓ Quyền hiển thị trên ứng dụng khác: Đã cấp"
+            "✓ Affichage par-dessus les autres applications : autorisé"
         } else {
-            "⚠ Quyền hiển thị trên ứng dụng khác: Chưa cấp"
+            "⚠ Affichage par-dessus les autres applications : non autorisé"
         }
         binding.tvOverlayPerm.setTextColor(
             ContextCompat.getColor(this, if (hasOverlay) R.color.status_ok else R.color.status_warn)
@@ -185,13 +185,13 @@ class MainActivity : AppCompatActivity() {
         binding.btnGrantOverlay.visibility = if (hasOverlay) View.GONE else View.VISIBLE
 
         if (running) {
-            binding.tvServiceStatus.text = "● Bong bóng dịch nổi đang BẬT"
+            binding.tvServiceStatus.text = "● Bulle de traduction flottante : ACTIVÉE"
             binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_cyan))
-            binding.btnToggleBubble.text = "Tắt Bong Bóng Dịch Nổi"
+            binding.btnToggleBubble.text = "Éteindre la bulle de traduction"
         } else {
-            binding.tvServiceStatus.text = "● Bong bóng dịch nổi đang tắt"
+            binding.tvServiceStatus.text = "● Bulle de traduction flottante : éteinte"
             binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-            binding.btnToggleBubble.text = "Bật Bong Bóng Dịch Nổi"
+            binding.btnToggleBubble.text = "Activer la bulle de traduction"
         }
 
         renderHistory()
@@ -204,7 +204,7 @@ class MainActivity : AppCompatActivity() {
         if (items.isEmpty()) {
             container.addView(
                 TextView(this).apply {
-                    text = "Chưa có lịch sử dịch nào."
+                    text = "Aucun historique de traduction pour l'instant."
                     setTextColor(Color.parseColor("#64748B"))
                     textSize = 13f
                     setPadding(0, 8, 0, 8)
@@ -229,13 +229,13 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener {
                     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("SnapTranslate", item.translated))
-                    Toast.makeText(context, "Đã copy bản dịch ✓", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Traduction copiée ✓", Toast.LENGTH_SHORT).show()
                 }
             }
 
             row.addView(
                 TextView(this).apply {
-                    text = "${item.sourceLang.uppercase()} → ${item.targetLang.uppercase()}  ·  Chạm để copy"
+                    text = "${item.sourceLang.uppercase()} → ${item.targetLang.uppercase()}  ·  Toucher pour copier"
                     setTextColor(Color.parseColor("#7DD3FC"))
                     textSize = 11f
                 }
