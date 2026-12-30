@@ -6,14 +6,7 @@ Il est **basé sur [SnapTranslate](https://github.com/ttamng97/SnapTranslate)**,
 
 ## Captures d'écran
 
-> Captures à ajouter avant publication publique (aucune capture inventée ici) :
-> 1. Bulle Alt+X sur un texte anglais, avec badge moteur visible.
-> 2. Cadre Live Alt+W sur des sous-titres ou un message.
-> 3. Traduction par-dessus Alt+Z.
-> 4. Réglages en français, sans clé API visible.
-> 5. Icône près de l'horloge Windows et menu associé.
->
-> Masquer pseudos, messages privés et toute donnée personnelle avant publication. Noms de fichiers attendus et consignes : [`docs/captures/LISEZ-MOI.md`](docs/captures/LISEZ-MOI.md).
+Captures réelles à ajouter plus tard (aucune capture inventée ici) : bulle Alt+X avec badge moteur, cadre Live Alt+W, traduction par-dessus Alt+Z, réglages en français sans clé API visible, icône près de l'horloge Windows. Elles ne sont pas obligatoires pour publier le dépôt et pourront être ajoutées après coup, en masquant pseudos, messages privés et toute donnée personnelle. Consignes : [`docs/captures/LISEZ-MOI.md`](docs/captures/LISEZ-MOI.md).
 
 ## Raccourcis clavier
 
@@ -48,6 +41,8 @@ Bulle flottante par-dessus les autres applications, traduction d'une zone et **m
 - Limites Android : OCR latin uniquement, réseau requis, qualité Google/MyMemory (pas l'IA vision Windows), cadre Live fixe si la page défile.
 
 ## Installation (Windows)
+
+> **État de test : l'installation fraîche Windows n'a pas encore été testée** sur un Windows propre ou une session neuve. La version Windows est utilisée et fonctionnelle sur la machine de développement ; le parcours d'installation depuis zéro (avec et sans Ollama) reste à valider.
 
 Prérequis : Windows 10/11 et Python 3.10 ou plus récent.
 
