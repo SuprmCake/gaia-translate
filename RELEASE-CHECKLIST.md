@@ -4,7 +4,8 @@
 
 ## 1. E-mail privé GitHub (bloquant)
 
-- [ ] Options **Keep my email addresses private** et **Block command line pushes that expose my email** activées le 30 décembre 2026 ; commit test pour confirmer que les nouveaux commits utilisent bien l'adresse noreply GitHub. Résultat à noter ici après contrôle, sans recopier d'adresse personnelle.
+- [x] Options **Keep my email addresses private** et **Block command line pushes that expose my email** activées le 30 décembre 2026 ; commit test vérifié le 30 décembre 2026 : auteur et committer en `329238877+SuprmCake@users.noreply.github.com`.
+- **Règle permanente (30 décembre 2026) : l'adresse GitHub noreply ci-dessus est utilisée pour tout** — identité Git locale/globale du workspace (`user.name = SuprmCake`, `user.email = 329238877+SuprmCake@users.noreply.github.com`) et tous les futurs pushes vers les dépôts SuprmCake. Ne jamais committer/pousser avec une adresse personnelle. L'historique existant n'est pas réécrit sans décision explicite du propriétaire (voir options ci-dessous).
 
 Les commits existants portent l'adresse e-mail du compte GitHub comme auteur. En public, elle devient visible dans l'historique.
 
