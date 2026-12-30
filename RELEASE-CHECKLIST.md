@@ -23,7 +23,7 @@ Voir [`docs/captures/LISEZ-MOI.md`](docs/captures/LISEZ-MOI.md) : 5 captures ré
 
 ## 3. Android — testé sur S24 Ultra, APK en Releases au passage public
 
-- [x] **Testé et fonctionnel sur Samsung Galaxy S24 Ultra le 29 décembre 2026** (version `0.1.2-test`, ~12,7 Mio) : ouverture, bulle flottante, traduction de zone, mode Live léger, appui long sur la bulle pour l'éteindre. Sans IA locale : OCR latin uniquement, Google Translate puis MyMemory, badge moteur.
+- [x] **Testé et fonctionnel sur Samsung Galaxy S24 Ultra** : `0.1.2-test` le 29 décembre 2026 (ouverture, bulle, zone, Live léger, appui long) et **loupe webtoon `0.3.0-test` validée le 30 décembre 2026** (« ça fonctionne parfaitement » : scroll, maintien loupe opaque au-dessus du pouce, relâchement, rescroll). Sans IA locale : OCR latin uniquement, Google Translate puis MyMemory, badge moteur.
 - Code Android intégré au dépôt (`android/`, versionName `0.1.2-test`). **L'APK binaire n'est pas stocké dans le dépôt.**
 - **Décision du propriétaire (29 décembre 2026) : attendre la publication publique pour la Release APK.** Ne pas créer de Release tant que le dépôt est privé. Au passage en public : publier l'APK dans les **GitHub Releases** (application non référencée sur le Play Store), avec son empreinte **SHA256** dans les notes de la Release.
 - Procédure d'installation hors Play Store rédigée : [`docs/INSTALLATION-ANDROID.md`](docs/INSTALLATION-ANDROID.md) (téléchargement depuis les Releases, autorisation « applications inconnues » par source, avertissement Play Protect, superposition/notifications/capture d'écran, vérification SHA256, retrait de l'autorisation après installation, désinstallation).

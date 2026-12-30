@@ -2,7 +2,7 @@
 
 - **Date :** 30 décembre 2026
 - **Statut :** version de test (APK hors Play Store), pas encore une Release publique.
-- **Test réel :** Non testée sur téléphone réel avant livraison ; test en cours.
+- **Test réel :** Testée : baisser l'opacité au maximum montre une différence, 100 % est mieux mais toujours un fantôme volet minimisé.
 
 ## Améliorations et corrections
 

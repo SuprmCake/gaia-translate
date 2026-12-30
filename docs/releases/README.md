@@ -22,6 +22,9 @@ Chaque version a sa note prête à coller dans la GitHub Release correspondante 
 - [0.2.5-test — Opacité : audit + diagnostic](android-0.2.5-test.md) (30 décembre 2026)
 - [0.2.6-test — Opacité : composition SRC_OVER](android-0.2.6-test.md) (30 décembre 2026)
 - [0.2.7-test — Opacité : fenêtre forcée + capture déprémultipliée](android-0.2.7-test.md) (30 décembre 2026)
+- [0.2.8-test — Opacité : alpha appliqué une seule fois (groupe opaque)](android-0.2.8-test.md) (30 décembre 2026)
+- [0.2.9-test — Opacité renforcée 40–200 % (passes multiples)](android-0.2.9-test.md) (30 décembre 2026)
+- [0.3.0-test — Opacité : plafond fenêtre 0,8 corrigé](android-0.3.0-test.md) (30 décembre 2026)
 
 ## Windows
 

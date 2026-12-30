@@ -11,8 +11,8 @@ android {
         applicationId = "com.ttamng97.snaptranslate"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.1.2-test"
+        versionCode = 21
+        versionName = "0.3.0-test"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }

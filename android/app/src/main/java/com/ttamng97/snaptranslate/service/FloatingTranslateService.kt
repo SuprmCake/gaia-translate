@@ -32,6 +32,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -41,6 +42,7 @@ import com.ttamng97.snaptranslate.core.ScreenRegionCapturer
 import com.ttamng97.snaptranslate.core.TranslationClient
 import com.ttamng97.snaptranslate.model.AppPrefs
 import com.ttamng97.snaptranslate.overlay.InPlaceOverlayView
+import com.ttamng97.snaptranslate.overlay.MagnifierOverlayView
 import com.ttamng97.snaptranslate.overlay.InPlaceTranslatedBlock
 import com.ttamng97.snaptranslate.overlay.RegionSelectOverlayView
 import com.ttamng97.snaptranslate.ui.MainActivity
@@ -90,6 +92,90 @@ class FloatingTranslateService : Service() {
     private var livePauseBtn: TextView? = null
     private var lastLiveSamples: IntArray? = null
     private var lastLiveText: String = ""
+    // Magnifier (webtoon loupe) state
+    private var magnifierView: MagnifierOverlayView? = null
+    private var magnifierToolbar: View? = null
+    private var magnifierZoomLabel: TextView? = null
+    private var magnifierBitmap: Bitmap? = null
+    private var magnifierJob: Job? = null
+    private var magnifierZoom = 2.5f
+    private var magnifierParams: WindowManager.LayoutParams? = null
+    private var magnifierToolbarParams: WindowManager.LayoutParams? = null
+    private var magnifierPastille: View? = null
+    private var magnifierDiagnosticLabel: TextView? = null
+    private var magnifierDiagnostic: String = "Diagnostic loupe v0.3.0 : —"
+    private var magnifierPastilleParams: WindowManager.LayoutParams? = null
+    private var magnifierCaptureKeepPastille = false
+    private var scrollVelocityX = 0f; private var scrollVelocityY = 0f
+    private var scrollLastMoveAt = 0L
+    // Scroll forwarding (accessibility gesture) state
+    private var scrollLastX = 0f; private var scrollLastY = 0f
+    private var scrollPendingX = 0f; private var scrollPendingY = 0f
+    private var scrollLastDispatchAt = 0L
+    private var scrollScheduledEndAt = 0L
+    private var scrollLastEventTime = 0L
+    private val scrollFlushRunnable = Runnable {
+        if (scrollForwarding) dispatchScrollSegmentTo(scrollPendingX, scrollPendingY, willContinue = true)
+    }
+    private var scrollForwarding = false
+    private var scrollUnavailableToastAt = 0L
+    // Android 14+ intercepted-thumb synthetic mode (GitHubGestureEngine).
+    private enum class InterceptState { IDLE, PENDING, SCROLLING, LENS, PASTILLE, PINCH }
+    private var magnifierUseIntercept = false
+    private var interceptState = InterceptState.IDLE
+    private var interceptDownX = 0f; private var interceptDownY = 0f
+    private var interceptX = 0f; private var interceptY = 0f
+    private var interceptDownAt = 0L
+    private var interceptVelX = 0f; private var interceptVelY = 0f
+    private var interceptLastX = 0f; private var interceptLastY = 0f
+    private var interceptLastAt = 0L
+    private var interceptPastilleMoved = false
+    private var interceptHealthy = false
+    private var interceptFallback = false
+    private var interceptDelegating = false
+    private var interceptSyntheticStarted = false
+    private var interceptPastilleInitX = 0; private var interceptPastilleInitY = 0
+    private var pinchStartDist = 0f; private var pinchStartZoom = 2.5f
+    private val interceptActivateRunnable = Runnable {
+        if (interceptState == InterceptState.PENDING) {
+            interceptState = InterceptState.LENS
+            magnifierView?.activateLensAt(interceptX, interceptY)
+        }
+    }
+    private val interceptPastilleLongPress = Runnable {
+        if (interceptState == InterceptState.PASTILLE && !interceptPastilleMoved) {
+            interceptState = InterceptState.IDLE
+            stopMagnifier()
+            Toast.makeText(this, "Loupe fermée", Toast.LENGTH_SHORT).show()
+            scheduleBubbleDim()
+        }
+    }
+    private val interceptWatchdog = Runnable {
+        // 0.2.1: no 60 s inactivity cut anymore (it could kill a healthy
+        // reading session). This is only a short no-event health check after
+        // minimizing: if TouchInteractionController never delivers the thumb,
+        // fall back automatically to the legacy overlay path instead of
+        // leaving a dead touchscreen.
+        if (!interceptHealthy && LoupeAccessibilityService.instance?.interceptingTouchscreen == true) {
+            fallbackToLegacyMagnifier("aucun flux tactile reçu")
+        }
+    }
+    private val interceptDelegationCheck = Runnable {
+        val a11y = LoupeAccessibilityService.instance
+        if (interceptState == InterceptState.SCROLLING && !interceptSyntheticStarted &&
+            a11y != null && a11y.touchState != 4) { // STATE_DELEGATING
+            // Delegation was not confirmed: replay with the GitHub engine.
+            if (a11y.gestureBegin(interceptDownX, interceptDownY)) {
+                interceptSyntheticStarted = true
+                interceptDelegating = false
+                a11y.gestureMove(interceptX, interceptY, android.os.SystemClock.uptimeMillis())
+                setMagnifierDiagnostic("délégation non confirmée, moteur GitHub actif")
+            } else {
+                fallbackToLegacyMagnifier("délégation et moteur GitHub refusés")
+            }
+        }
+    }
+    private val restoreTouchableRunnable = Runnable { setMagnifierWindowsTouchable(true) }
     private val dimBubbleRunnable = Runnable {
         bubbleView?.animate()?.alpha(0.46f)?.setDuration(250)?.start()
     }
@@ -227,7 +313,7 @@ class FloatingTranslateService : Service() {
                 longPressed = true
                 bubble.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 Toast.makeText(this@FloatingTranslateService, "Bulle éteinte", Toast.LENGTH_SHORT).show()
-                stopLive()
+                stopLive(); stopMagnifier()
                 stopSelf()
             }
         }
@@ -315,10 +401,11 @@ class FloatingTranslateService : Service() {
             setPadding(dp(6), dp(10), dp(6), dp(10))
             setOnClickListener { removeOverlay(menuView).also { menuView = null }; action() }
         }
-        menu.addView(item("✦  Traduire une zone") { stopLive(); openRegionSelector(false) })
-        menu.addView(item("●  Mode Live") { stopLive(); openRegionSelector(true) })
+        menu.addView(item("✦  Traduire une zone") { stopLive(); stopMagnifier(); openRegionSelector(false) })
+        menu.addView(item("●  Mode Live") { stopLive(); stopMagnifier(); openRegionSelector(true) })
+        menu.addView(item("🔍  Loupe webtoon") { stopLive(); startMagnifier() })
         menu.addView(item("⏻  Éteindre la bulle") {
-            Toast.makeText(this, "Bulle éteinte", Toast.LENGTH_SHORT).show(); stopLive(); stopSelf()
+            Toast.makeText(this, "Bulle éteinte", Toast.LENGTH_SHORT).show(); stopLive(); stopMagnifier(); stopSelf()
         })
         menu.addView(TextView(this).apply {
             text = "Appui long sur la bulle = éteindre directement"
@@ -584,6 +671,920 @@ class FloatingTranslateService : Service() {
         liveFrameParams = null; livePanelParams = null; liveRect = null
         liveBadgeView = null; liveTextView = null; livePauseBtn = null
         livePaused = false; lastLiveSamples = null; lastLiveText = ""
+    }
+
+
+    // ---------- Magnifier mode (webtoon loupe, light, no AI) ----------
+    private fun startMagnifier() {
+        stopMagnifier()
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val view = MagnifierOverlayView(this,
+            onLensActivate = { _, _ ->
+                magnifierView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                refreshMagnifierCapture() // fresh capture of the page as it is now
+            },
+            onZoomChanged = { z -> magnifierZoom = z; prefs.magnifierZoom = z; updateMagnifierZoomLabel() },
+            onDoubleTapExit = { stopMagnifier(); Toast.makeText(this, "Loupe fermée", Toast.LENGTH_SHORT).show(); scheduleBubbleDim() },
+            onScrollStart = { x, y -> startScrollForwarding(x, y) },
+            onScrollMove = { x, y, t -> forwardScrollMove(x, y, t) },
+            onScrollEnd = { x, y, vx, vy, cancelled -> endScrollForwarding(x, y, vx, vy, cancelled) }
+        )
+        view.alpha = 1f
+        view.setLayerType(View.LAYER_TYPE_NONE, null) // 0.2.7: no HW layer alpha compositing for lens
+        magnifierZoom = prefs.magnifierZoom
+        view.zoom = magnifierZoom
+        view.activationDelayMs = prefs.magnifierDelayMs
+        view.diameterDp = prefs.magnifierDiameterDp
+        view.offsetDp = prefs.magnifierOffsetDp
+        view.opacityProvider = { prefs.magnifierOpacityPercent }
+        view.opacityPercent = prefs.magnifierOpacityPercent
+        // 0.3.0: while the lens/preview is visible the window must be
+        // touchable, otherwise Android caps its alpha at 0.8
+        // (FLAG_NOT_TOUCHABLE + TYPE_APPLICATION_OVERLAY) and the page
+        // ghosts through at any opacity setting. Hidden: restore the
+        // mode default so scroll passes through again.
+        view.onLensVisibleChanged = { visible ->
+            if (visible) setMagnifierWindowsTouchable(true)
+            else setMagnifierWindowsTouchable(magnifierDefaultTouchable())
+        }
+        magnifierView = view
+        val nativeScroll = prefs.magnifierNativeScroll
+        interceptHealthy = false; interceptFallback = false
+        interceptDelegating = false; interceptSyntheticStarted = false
+        magnifierUseIntercept = !nativeScroll && Build.VERSION.SDK_INT >= 30 &&
+            LoupeAccessibilityService.isEnabled
+        val viewParams = fullScreenOverlayParams(focusable = false).apply {
+            alpha = 1f // window alpha must never fade the lens
+            // Native mode: page scroll is 100% native.
+            // Intercept mode: overlay never eats touches either; the real
+            // thumb stream arrives via the accessibility service and the
+            // GitHubGestureEngine replays it underneath. This avoids the old
+            // FLAG_NOT_TOUCHABLE toggle that cut the real touch stream.
+            if (nativeScroll || magnifierUseIntercept) {
+                flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+        }
+        magnifierParams = viewParams
+        wm.addView(view, viewParams)
+
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(dp(350), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setBackgroundResource(R.drawable.bg_glass_card)
+            setPadding(dp(10), dp(6), dp(10), dp(6)); elevation = 12 * density
+        }
+        fun btn(label: String): TextView = TextView(this).apply {
+            text = label; textSize = 15f; setTextColor(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_pill_button)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.leftMargin = dp(6); layoutParams = lp
+        }
+        val title = TextView(this).apply {
+            text = "🔍 Loupe"; textSize = 14f; setTextColor(Color.rgb(125, 211, 252))
+            setPadding(dp(4), 0, dp(2), 0)
+        }
+        val minus = btn("−"); val plus = btn("+"); val quit = btn("✕ Quitter")
+        val minimize = btn("—").apply { contentDescription = "Minimiser le volet Loupe" }
+        val zoomLabel = TextView(this).apply {
+            textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(8), 0, dp(2), 0)
+        }
+        magnifierZoomLabel = zoomLabel
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row1.addView(title); row1.addView(minus); row1.addView(zoomLabel); row1.addView(plus); row1.addView(minimize); row1.addView(quit)
+        bar.addView(row1)
+        val modeLabel = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.rgb(148, 163, 184)); setPadding(dp(4), dp(6), 0, 0)
+            text = if (nativeScroll) "Mode : Scroll natif (zéro latence) — page tactile normale, loupe depuis la pastille 🔍"
+                   else "Mode : Appui partout (accessibilité) — maintien sur la page, scroll transmis"
+        }
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        modeRow.addView(btn(if (nativeScroll) "✓ Scroll natif" else "Scroll natif").apply {
+            textSize = 12f; setOnClickListener { if (!prefs.magnifierNativeScroll) { prefs.magnifierNativeScroll = true; startMagnifier() } }
+        })
+        modeRow.addView(btn(if (nativeScroll) "Appui partout" else "✓ Appui partout").apply {
+            textSize = 12f; setOnClickListener { if (prefs.magnifierNativeScroll) { prefs.magnifierNativeScroll = false; startMagnifier() } }
+        })
+        bar.addView(modeLabel); bar.addView(modeRow)
+        val diagnosticLabel = TextView(this).apply {
+            textSize = 11f; setTextColor(Color.rgb(100, 116, 139)); setPadding(dp(4), dp(4), 0, 0)
+            text = "Diagnostic loupe v0.3.0 · opacité lue ${prefs.magnifierOpacityPercent} %"
+        }
+        magnifierDiagnosticLabel = diagnosticLabel
+        bar.addView(diagnosticLabel)
+        val delayLabel = TextView(this).apply { textSize = 12f; setTextColor(Color.rgb(148, 163, 184)); setPadding(dp(4), dp(6), 0, 0) }
+        fun delayText(ms: Int) = if (ms <= 0) "Délai loupe : Immédiat (grâce scroll 0,2 s)" else "Délai loupe : ${String.format("%.1f", ms / 1000f)} s — glisser avant = défiler"
+        val seek = SeekBar(this).apply { max = 20; progress = prefs.magnifierDelayMs / 100 }
+        fun setDelay(ms: Int) {
+            prefs.magnifierDelayMs = ms; magnifierView?.activationDelayMs = ms
+            delayLabel.text = delayText(ms); seek.progress = ms / 100
+        }
+        delayLabel.text = delayText(prefs.magnifierDelayMs)
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        listOf("Immédiat" to 0, "0,3 s" to 300, "0,6 s" to 600, "1 s" to 1000).forEach { (label, ms) ->
+            row2.addView(btn(label).apply { textSize = 12f; setOnClickListener { setDelay(ms) } })
+        }
+        bar.addView(delayLabel); bar.addView(row2); bar.addView(seek)
+        val sizeLabel = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.rgb(148, 163, 184)); setPadding(dp(4), dp(4), 0, 0)
+            text = "Taille du cercle loupe : Ø ${prefs.magnifierDiameterDp}"
+        }
+        val sizeSeek = SeekBar(this).apply {
+            max = 24; progress = (prefs.magnifierDiameterDp - 180) / 10
+        }
+        val hidePreview = Runnable { magnifierView?.hideDiameterPreview() }
+        sizeSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val d = 180 + progress * 10
+                prefs.magnifierDiameterDp = d
+                magnifierView?.diameterDp = d
+                sizeLabel.text = "Taille du cercle loupe : Ø $d"
+                mainHandler.removeCallbacks(hidePreview)
+                magnifierView?.showDiameterPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {
+                mainHandler.removeCallbacks(hidePreview)
+                magnifierView?.showDiameterPreview()
+            }
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                mainHandler.postDelayed(hidePreview, 900)
+            }
+        })
+        bar.addView(sizeLabel); bar.addView(sizeSeek)
+        val offsetLabel = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.rgb(148, 163, 184)); setPadding(dp(4), dp(4), 0, 0)
+            text = "Hauteur loupe au-dessus du pouce : ${prefs.magnifierOffsetDp}"
+        }
+        val offsetSeek = SeekBar(this).apply {
+            max = 28; progress = (prefs.magnifierOffsetDp - 84) / 4
+        }
+        offsetSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val o = 84 + progress * 4
+                prefs.magnifierOffsetDp = o
+                magnifierView?.offsetDp = o
+                offsetLabel.text = "Hauteur loupe au-dessus du pouce : $o"
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        bar.addView(offsetLabel); bar.addView(offsetSeek)
+        val opacityLabel = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.rgb(148, 163, 184)); setPadding(dp(4), dp(4), 0, 0)
+            text = "Opacité de la loupe : ${prefs.magnifierOpacityPercent} %"
+        }
+        val opacitySeek = SeekBar(this).apply {
+            max = 32; progress = (prefs.magnifierOpacityPercent - 40) / 5
+        }
+        opacitySeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val o = 40 + progress * 5
+                prefs.magnifierOpacityPercent = o
+                magnifierView?.opacityPercent = o
+                opacityLabel.text = "Opacité de la loupe : $o %"
+                setMagnifierDiagnostic("réglage opacité")
+                mainHandler.removeCallbacks(hidePreview)
+                magnifierView?.showDiameterPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {
+                mainHandler.removeCallbacks(hidePreview)
+                magnifierView?.showDiameterPreview()
+            }
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                mainHandler.postDelayed(hidePreview, 900)
+            }
+        })
+        bar.addView(opacityLabel); bar.addView(opacitySeek)
+        if (!nativeScroll && !LoupeAccessibilityService.isEnabled) {
+            val a11yHint = TextView(this).apply {
+                text = "⚠ Scroll sous la loupe : active « Gaïa Translate » dans Accessibilité (ne lit pas le contenu)."
+                textSize = 12f; setTextColor(Color.rgb(252, 211, 77)); setPadding(dp(4), dp(6), dp(4), dp(2))
+            }
+            bar.addView(a11yHint)
+            bar.addView(btn("Activer le scroll (Accessibilité)").apply {
+                textSize = 13f
+                setOnClickListener {
+                    runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    Toast.makeText(this@FloatingTranslateService,
+                        "Accessibilité → Applications installées → Gaïa Translate → Activer. Puis reviens au webtoon, la loupe reste active.",
+                        Toast.LENGTH_LONG).show()
+                }
+            })
+        }
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) { val ms = progress * 100; prefs.magnifierDelayMs = ms; magnifierView?.activationDelayMs = ms; delayLabel.text = delayText(ms) }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        minus.setOnClickListener { setMagnifierZoom(magnifierZoom - 0.5f) }
+        plus.setOnClickListener { setMagnifierZoom(magnifierZoom + 0.5f) }
+        quit.setOnClickListener {
+            stopMagnifier(); Toast.makeText(this, "Loupe fermée", Toast.LENGTH_SHORT).show(); scheduleBubbleDim()
+        }
+        val barParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(44) }
+        magnifierToolbar = bar
+        magnifierToolbarParams = barParams
+        wm.addView(bar, barParams)
+        minimize.setOnClickListener { setMagnifierToolbarMinimized(true) }
+        showMagnifierPastille()
+        applyMagnifierToolbarState()
+        updateMagnifierZoomLabel()
+        bringBubbleToFront()
+        // Pastille must stay topmost: if the bubble overlaps it, the bubble
+        // would eat the hold that activates the lens.
+        magnifierPastille?.let { pv -> magnifierPastilleParams?.let { pp ->
+            runCatching { wm.removeView(pv); wm.addView(pv, pp) }
+            applyMagnifierToolbarState()
+        } }
+        updateTouchInterception()
+        val delayTxt = if (prefs.magnifierDelayMs <= 0) "presque immédiatement" else "après ${String.format("%.1f", prefs.magnifierDelayMs / 1000f)} s"
+        Toast.makeText(this,
+            if (nativeScroll) "Loupe Scroll natif : défile normalement (zéro latence), maintiens la pastille 🔍 ($delayTxt) puis glisse-la sur le texte, relâche pour fermer. Tap pastille = volet, glisser vite = déplacer la pastille."
+            else if (magnifierUseIntercept && !prefs.magnifierToolbarMinimized)
+                "Loupe Appui partout v2 : minimise le volet (—) pour activer le scroll délégué au tactile natif (repli GitHub si besoin), puis glisse pour défiler et reste appuyé ($delayTxt) pour la loupe au-dessus du pouce."
+            else "Loupe Appui partout : glisse pour défiler, reste appuyé ($delayTxt) pour la loupe au-dessus du pouce, relâche pour re-défiler. Tap pastille = volet, appui long pastille = quitter.",
+            Toast.LENGTH_LONG).show()
+        // No pre-capture: the page will scroll, so capture fresh at lens activation.
+    }
+
+    // ---------- Android 14+ intercepted thumb + GitHubGestureEngine ----------
+    private fun setMagnifierDiagnostic(text: String) {
+        magnifierDiagnostic = "Diagnostic loupe v0.3.0 · opacité lue ${prefs.magnifierOpacityPercent} % · $text"
+        magnifierDiagnosticLabel?.text = magnifierDiagnostic
+        magnifierPastille?.contentDescription = magnifierDiagnostic
+    }
+
+    private fun fallbackToLegacyMagnifier(reason: String) {
+        if (interceptFallback) return
+        interceptFallback = true
+        interceptHealthy = false
+        magnifierUseIntercept = false
+        mainHandler.removeCallbacks(interceptWatchdog)
+        mainHandler.removeCallbacks(interceptDelegationCheck)
+        mainHandler.removeCallbacks(interceptActivateRunnable)
+        mainHandler.removeCallbacks(interceptPastilleLongPress)
+        interceptState = InterceptState.IDLE
+        magnifierView?.deactivateLens()
+        LoupeAccessibilityService.instance?.let { a11y ->
+            a11y.gestureCancel()
+            a11y.setTouchscreenInterception(false)
+            a11y.motionListener = null
+            a11y.touchStateListener = null
+        }
+        // Legacy overlay path must receive the thumb again.
+        if (!prefs.magnifierNativeScroll) setMagnifierWindowsTouchable(true)
+        setMagnifierDiagnostic("repli ancien chemin ($reason)")
+        Toast.makeText(this,
+            "Loupe : interception inactive, repli automatique sur l'ancien scroll. Tu peux scroller.",
+            Toast.LENGTH_LONG).show()
+    }
+
+    private fun updateTouchInterception() {
+        val a11y = LoupeAccessibilityService.instance
+        val shouldIntercept = magnifierUseIntercept && !interceptFallback &&
+            magnifierView != null && prefs.magnifierToolbarMinimized && a11y != null
+        if (a11y == null) {
+            if (magnifierUseIntercept && prefs.magnifierToolbarMinimized) {
+                fallbackToLegacyMagnifier("service accessibilité absent")
+            }
+            return
+        }
+        if (shouldIntercept) {
+            setMagnifierWindowsTouchable(false)
+            a11y.motionListener = { event -> handleInterceptedMotion(event) }
+            a11y.touchStateListener = { state ->
+                if (state == 4) { // STATE_DELEGATING
+                    interceptDelegating = true
+                    mainHandler.removeCallbacks(interceptDelegationCheck)
+                    setMagnifierDiagnostic("scroll délégué au tactile natif")
+                }
+            }
+            val ok = a11y.setTouchscreenInterception(true)
+            if (!ok) {
+                fallbackToLegacyMagnifier(a11y.diagnostic)
+            } else {
+                setMagnifierDiagnostic("interception active, en attente du premier toucher")
+                mainHandler.removeCallbacks(interceptWatchdog)
+                if (!interceptHealthy) mainHandler.postDelayed(interceptWatchdog, 12_000L)
+            }
+        } else {
+            mainHandler.removeCallbacks(interceptWatchdog)
+            mainHandler.removeCallbacks(interceptDelegationCheck)
+            mainHandler.removeCallbacks(interceptActivateRunnable)
+            mainHandler.removeCallbacks(interceptPastilleLongPress)
+            interceptState = InterceptState.IDLE
+            a11y.setTouchscreenInterception(false)
+            a11y.motionListener = null
+            a11y.touchStateListener = null
+            // Toolbar open in Appui partout: legacy overlay receives touches.
+            // Minimized fallback: same. Native scroll: overlay stays inert.
+            setMagnifierWindowsTouchable(!prefs.magnifierNativeScroll)
+            if (!prefs.magnifierToolbarMinimized) {
+                setMagnifierDiagnostic("volet ouvert, interception coupée")
+            }
+        }
+    }
+
+    private fun pointInView(view: View?, x: Float, y: Float): Boolean {
+        if (view == null || view.visibility != View.VISIBLE) return false
+        val loc = IntArray(2)
+        view.getLocationOnScreen(loc)
+        return x >= loc[0] && x < loc[0] + view.width &&
+            y >= loc[1] && y < loc[1] + view.height
+    }
+
+    private fun handleInterceptedMotion(event: MotionEvent) {
+        if (!interceptHealthy) {
+            interceptHealthy = true
+            mainHandler.removeCallbacks(interceptWatchdog)
+            setMagnifierDiagnostic("flux tactile reçu, interception OK")
+        }
+        val a11y = LoupeAccessibilityService.instance ?: return
+        val density = resources.displayMetrics.density
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                interceptDownX = event.rawX; interceptDownY = event.rawY
+                interceptX = event.rawX; interceptY = event.rawY
+                interceptLastX = event.rawX; interceptLastY = event.rawY
+                interceptDownAt = event.eventTime; interceptLastAt = event.eventTime
+                interceptVelX = 0f; interceptVelY = 0f
+                interceptPastilleMoved = false
+                interceptDelegating = false; interceptSyntheticStarted = false
+                if (pointInView(magnifierPastille, event.rawX, event.rawY)) {
+                    interceptState = InterceptState.PASTILLE
+                    interceptPastilleInitX = magnifierPastilleParams?.x ?: 0
+                    interceptPastilleInitY = magnifierPastilleParams?.y ?: 0
+                    mainHandler.postDelayed(interceptPastilleLongPress, 650L)
+                } else {
+                    interceptState = InterceptState.PENDING
+                    val delay = if (prefs.magnifierDelayMs <= 0) 180L
+                        else prefs.magnifierDelayMs.toLong()
+                    mainHandler.postDelayed(interceptActivateRunnable, delay)
+                }
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (interceptState == InterceptState.LENS && event.pointerCount >= 2) {
+                    interceptState = InterceptState.PINCH
+                    pinchStartDist = kotlin.math.hypot(
+                        event.getX(1) - event.getX(0), event.getY(1) - event.getY(0)
+                    ).coerceAtLeast(1f)
+                    pinchStartZoom = magnifierZoom
+                } else if (interceptState == InterceptState.PENDING) {
+                    mainHandler.removeCallbacks(interceptActivateRunnable)
+                    interceptState = InterceptState.IDLE
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                // Historical samples first, as in the overlay path: no lost
+                // 120 Hz points before they enter the GitHub pump.
+                if (event.pointerCount == 1 &&
+                    (interceptState == InterceptState.PENDING ||
+                        interceptState == InterceptState.SCROLLING)) {
+                    for (i in 0 until event.historySize) {
+                        handleInterceptMove(
+                            event.getHistoricalX(i) + (event.rawX - event.x),
+                            event.getHistoricalY(i) + (event.rawY - event.y),
+                            event.getHistoricalEventTime(i), a11y, density
+                        )
+                    }
+                }
+                handleInterceptMove(event.rawX, event.rawY, event.eventTime, a11y, density)
+                if (interceptState == InterceptState.PINCH && event.pointerCount >= 2) {
+                    val dist = kotlin.math.hypot(
+                        event.getX(1) - event.getX(0), event.getY(1) - event.getY(0)
+                    ).coerceAtLeast(1f)
+                    setMagnifierZoom(pinchStartZoom * dist / pinchStartDist)
+                    magnifierView?.moveLensTo(event.rawX, event.rawY)
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val cancelled = event.actionMasked == MotionEvent.ACTION_CANCEL
+                mainHandler.removeCallbacks(interceptActivateRunnable)
+                mainHandler.removeCallbacks(interceptPastilleLongPress)
+                when (interceptState) {
+                    InterceptState.PENDING -> {
+                        if (!cancelled && event.eventTime - interceptDownAt < 450L) {
+                            a11y.gestureTap(interceptDownX, interceptDownY)
+                        }
+                    }
+                    InterceptState.SCROLLING -> {
+                        mainHandler.removeCallbacks(interceptDelegationCheck)
+                        if (interceptSyntheticStarted) {
+                            val dm = resources.displayMetrics
+                            a11y.gestureEnd(
+                                interceptVelX, interceptVelY,
+                                dm.widthPixels.toFloat(), dm.heightPixels.toFloat()
+                            )
+                        }
+                        magnifierBitmap?.let { if (!it.isRecycled) it.recycle() }
+                        magnifierBitmap = null
+                        magnifierView?.screenBitmap = null
+                    }
+                    InterceptState.LENS, InterceptState.PINCH -> magnifierView?.deactivateLens()
+                    InterceptState.PASTILLE -> {
+                        if (!cancelled && !interceptPastilleMoved) {
+                            setMagnifierToolbarMinimized(false)
+                        } else if (interceptPastilleMoved) {
+                            val dm = resources.displayMetrics
+                            magnifierPastilleParams?.let { p ->
+                                prefs.magnifierPastilleXFraction =
+                                    p.x.toFloat() / dm.widthPixels
+                                prefs.magnifierPastilleYFraction =
+                                    p.y.toFloat() / dm.heightPixels
+                            }
+                        }
+                    }
+                    InterceptState.IDLE -> { }
+                }
+                interceptState = InterceptState.IDLE
+            }
+        }
+    }
+
+    private fun handleInterceptMove(
+        x: Float, y: Float, eventTime: Long,
+        a11y: LoupeAccessibilityService, density: Float
+    ) {
+        val dtMs = (eventTime - interceptLastAt).coerceIn(1L, 80L)
+        if (interceptLastAt > 0L) {
+            val alpha = (dtMs / (dtMs + 24f)).coerceIn(0.2f, 0.75f)
+            interceptVelX += (((x - interceptLastX) * 1000f / dtMs) - interceptVelX) * alpha
+            interceptVelY += (((y - interceptLastY) * 1000f / dtMs) - interceptVelY) * alpha
+        }
+        interceptLastX = x; interceptLastY = y; interceptLastAt = eventTime
+        interceptX = x; interceptY = y
+        when (interceptState) {
+            InterceptState.PENDING -> {
+                if (kotlin.math.hypot(x - interceptDownX, y - interceptDownY) > 6f * density) {
+                    mainHandler.removeCallbacks(interceptActivateRunnable)
+                    interceptState = InterceptState.SCROLLING
+                    if (a11y.requestDelegating()) {
+                        // Native pipeline takes this exact gesture. Verify the
+                        // state shortly; GitHub engine only if unconfirmed.
+                        mainHandler.removeCallbacks(interceptDelegationCheck)
+                        mainHandler.postDelayed(interceptDelegationCheck, 150L)
+                    } else if (a11y.gestureBegin(interceptDownX, interceptDownY)) {
+                        interceptSyntheticStarted = true
+                        a11y.gestureMove(x, y, eventTime)
+                        setMagnifierDiagnostic("délégation refusée, moteur GitHub actif")
+                    } else {
+                        fallbackToLegacyMagnifier("scroll impossible à transmettre")
+                    }
+                }
+            }
+            InterceptState.SCROLLING -> {
+                if (interceptSyntheticStarted) a11y.gestureMove(x, y, eventTime)
+            }
+            InterceptState.LENS -> magnifierView?.moveLensTo(x, y)
+            InterceptState.PASTILLE -> {
+                val dx = (x - interceptDownX).toInt()
+                val dy = (y - interceptDownY).toInt()
+                if (abs(dx) > 14 * density || abs(dy) > 14 * density) {
+                    interceptPastilleMoved = true
+                    mainHandler.removeCallbacks(interceptPastilleLongPress)
+                }
+                if (interceptPastilleMoved) {
+                    val dm = resources.displayMetrics
+                    val size = magnifierPastille?.width ?: (46 * density).toInt()
+                    magnifierPastilleParams?.let { p ->
+                        p.x = (interceptPastilleInitX + dx).coerceIn(0, dm.widthPixels - size)
+                        p.y = (interceptPastilleInitY + dy)
+                            .coerceIn((24 * density).toInt(), dm.heightPixels - size)
+                        magnifierPastille?.let { v ->
+                            runCatching { wm.updateViewLayout(v, p) }
+                        }
+                    }
+                }
+            }
+            else -> { }
+        }
+    }
+
+    // ---------- Scroll forwarding under the magnifier overlay ----------
+    /** Touchable when no lens is shown: legacy overlay yes, native/intercept no. */
+    private fun magnifierDefaultTouchable(): Boolean =
+        !prefs.magnifierNativeScroll &&
+            !(magnifierUseIntercept && prefs.magnifierToolbarMinimized && !interceptFallback)
+
+    private fun setMagnifierWindowsTouchable(touchable: Boolean) {
+        fun apply(view: View?, params: WindowManager.LayoutParams?) {
+            if (view == null || params == null) return
+            params.flags = if (touchable)
+                params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            else
+                params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            params.alpha = 1f; params.dimAmount = 0f; params.format = PixelFormat.TRANSLUCENT
+            view.alpha = 1f; view.setLayerType(View.LAYER_TYPE_NONE, null); view.background = null
+            runCatching { wm.updateViewLayout(view, params) }
+        }
+        // Only the full-screen overlay toggles: fewer window updates, and the
+        // small toolbar/pastille/bubble stay usable. The synthesized gesture
+        // starts where the real finger is (on the overlay, not on them).
+        apply(magnifierView, magnifierParams)
+    }
+
+    private fun startScrollForwarding(x: Float, y: Float): Boolean {
+        val a11y = LoupeAccessibilityService.instance
+        if (a11y == null) {
+            val now = System.currentTimeMillis()
+            if (now - scrollUnavailableToastAt > 8000) {
+                scrollUnavailableToastAt = now
+                Toast.makeText(this,
+                    "Scroll sous la loupe indisponible : active Gaïa Translate dans Accessibilité (bouton dans la barre Loupe). La loupe par appui maintenu marche quand même.",
+                    Toast.LENGTH_LONG).show()
+            }
+            return false
+        }
+        mainHandler.removeCallbacks(restoreTouchableRunnable)
+        scrollForwarding = true
+        scrollLastX = x; scrollLastY = y
+        scrollPendingX = x; scrollPendingY = y
+        scrollLastDispatchAt = 0L; scrollScheduledEndAt = 0L; scrollLastEventTime = 0L
+        mainHandler.removeCallbacks(scrollFlushRunnable)
+        scrollVelocityX = 0f; scrollVelocityY = 0f; scrollLastMoveAt = 0L
+        a11y.resetStrokeChain()
+        // Our windows must not eat the synthesized gesture.
+        setMagnifierWindowsTouchable(false)
+        return true
+    }
+
+    private fun forwardScrollMove(x: Float, y: Float, eventTime: Long) {
+        if (!scrollForwarding) return
+        // Velocity from the event's own timestamps (historical samples keep
+        // theirs), 24 ms rolling window feel via time-weighted smoothing.
+        if (scrollLastEventTime > 0L) {
+            val dtMs = (eventTime - scrollLastEventTime).coerceIn(1L, 80L)
+            val alpha = (dtMs / (dtMs + 24f)).coerceIn(0.2f, 0.75f)
+            scrollVelocityX += (((x - scrollPendingX) * 1000f / dtMs) - scrollVelocityX) * alpha
+            scrollVelocityY += (((y - scrollPendingY) * 1000f / dtMs) - scrollVelocityY) * alpha
+        }
+        scrollLastEventTime = eventTime
+        scrollPendingX = x; scrollPendingY = y
+        val now = android.os.SystemClock.uptimeMillis()
+        val a11y = LoupeAccessibilityService.instance
+        // Coalesce only while a segment is genuinely in flight (idea also
+        // used by BrightControl, MIT): keep the LATEST point and flush it
+        // the moment the in-flight segment ends, instead of queueing stale
+        // intermediate points that replay the gesture with accumulated lag.
+        if (now < scrollScheduledEndAt - 2 || (a11y != null && a11y.inFlight >= 3)) {
+            mainHandler.removeCallbacks(scrollFlushRunnable)
+            mainHandler.postDelayed(scrollFlushRunnable,
+                (scrollScheduledEndAt - now).coerceIn(1L, 24L))
+            return
+        }
+        dispatchScrollSegmentTo(x, y, willContinue = true)
+    }
+
+    private fun dispatchScrollSegmentTo(x: Float, y: Float, willContinue: Boolean) {
+        val a11y = LoupeAccessibilityService.instance ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        val density = resources.displayMetrics.density
+        val speed = kotlin.math.hypot(scrollVelocityX, scrollVelocityY)
+        // Predict ahead by the dispatch+queue delay so the page lands where
+        // the thumb already is, not where it was. Horizon grows with backlog.
+        val backlogMs = (scrollScheduledEndAt - now).coerceIn(0L, 32L)
+        val horizonSec = if (willContinue) (18L + backlogMs) / 1000f else 0.045f
+        val cap = 120f * density
+        val px = (x + (scrollVelocityX * horizonSec).coerceIn(-cap, cap))
+            .coerceIn(0f, resources.displayMetrics.widthPixels.toFloat())
+        val py = (y + (scrollVelocityY * horizonSec).coerceIn(-cap, cap))
+            .coerceIn(0f, resources.displayMetrics.heightPixels.toFloat())
+        val dist = kotlin.math.hypot(px - scrollLastX, py - scrollLastY)
+        if (willContinue && dist < 2.5f * density) {
+            // Too small to be worth a dispatch; flush soon if finger keeps moving.
+            mainHandler.removeCallbacks(scrollFlushRunnable)
+            mainHandler.postDelayed(scrollFlushRunnable, 8L)
+            return
+        }
+        // Play the segment faster than real time (0.6x) with a 4 ms floor:
+        // short segments keep the synthetic finger glued to the real one.
+        val duration = if (willContinue) {
+            if (speed > 1f) ((dist / speed) * 600f).toLong().coerceIn(4L, 14L) else 10L
+        } else {
+            // Lift while still moving fast so the app generates its own fling.
+            if (speed > 900f * density) 16L else 28L
+        }
+        if (a11y.dispatchSegment(scrollLastX, scrollLastY, px, py, duration, willContinue)) {
+            scrollLastX = px; scrollLastY = py; scrollLastDispatchAt = now
+            scrollScheduledEndAt = maxOf(now, scrollScheduledEndAt) + duration
+        }
+    }
+
+    private fun endScrollForwarding(x: Float, y: Float, vx: Float, vy: Float, cancelled: Boolean) {
+        if (!scrollForwarding) return
+        scrollForwarding = false
+        mainHandler.removeCallbacks(scrollFlushRunnable)
+        // Prefer the freshest velocity estimate.
+        val evx = if (kotlin.math.abs(scrollVelocityX) > kotlin.math.abs(vx)) scrollVelocityX else vx
+        val evy = if (kotlin.math.abs(scrollVelocityY) > kotlin.math.abs(vy)) scrollVelocityY else vy
+        if (cancelled) {
+            // Touch stream cut by the window-flag change: finish with a
+            // decelerating fling extrapolated from thumb velocity.
+            val density = resources.displayMetrics.density
+            val w = resources.displayMetrics.widthPixels.toFloat()
+            val h = resources.displayMetrics.heightPixels.toFloat()
+            val endX = (x + evx * 0.22f).coerceIn(0f, w)
+            val endY = (y + evy * 0.22f).coerceIn(0f, h)
+            val ctrlX = (x + evx * 0.07f).coerceIn(0f, w)
+            val ctrlY = (y + evy * 0.07f).coerceIn(0f, h)
+            val dist = kotlin.math.hypot(endX - scrollLastX, endY - scrollLastY)
+            if (dist > 20 * density) {
+                LoupeAccessibilityService.instance?.dispatchFling(
+                    scrollLastX, scrollLastY, ctrlX, ctrlY, endX, endY, 210)
+                mainHandler.postDelayed(restoreTouchableRunnable, 170)
+            } else {
+                dispatchScrollSegmentTo(x, y, willContinue = false)
+                mainHandler.postDelayed(restoreTouchableRunnable, 60)
+            }
+        } else {
+            dispatchScrollSegmentTo(scrollPendingX, scrollPendingY, willContinue = false)
+            mainHandler.postDelayed(restoreTouchableRunnable, 45)
+        }
+        magnifierBitmap?.let { if (!it.isRecycled) it.recycle() }
+        magnifierBitmap = null
+        magnifierView?.screenBitmap = null
+    }
+
+    private fun setMagnifierZoom(z: Float) {
+        magnifierZoom = z.coerceIn(1.5f, 4f); prefs.magnifierZoom = magnifierZoom
+        magnifierView?.zoom = magnifierZoom
+        updateMagnifierZoomLabel()
+    }
+    private fun updateMagnifierZoomLabel() {
+        magnifierZoomLabel?.text = "×${String.format("%.1f", magnifierZoom)}"
+    }
+    private fun bringBubbleToFront() {
+        val b = bubbleView ?: return; val p = bubbleParams ?: return
+        runCatching { wm.removeView(b); wm.addView(b, p) }
+    }
+
+    private fun refreshMagnifierCapture() {
+        syncMagnifierOpacity()
+        if (magnifierJob?.isActive == true) return
+        // Fresh capture at lens activation (page may have scrolled since last time):
+        // drop the stale bitmap first so the lens never shows the old page.
+        magnifierBitmap?.let { if (!it.isRecycled) it.recycle() }
+        magnifierBitmap = null
+        magnifierView?.screenBitmap = null
+        magnifierJob = scope.launch {
+            // Anti-recursion: hide lens/toolbar/bubble briefly, capture full screen once,
+            // then finger moves just re-crop this bitmap (fluid, no capture per move).
+            magnifierView?.hideLens()
+            magnifierToolbar?.visibility = View.INVISIBLE
+            // CRITICAL (0.1.7 bug): in Scroll natif the finger is ON the pastille.
+            // Hiding a touched overlay window makes Android deliver ACTION_CANCEL
+            // to it, which ended the lens before the capture even finished
+            // ("je reste appuyé, rien ne se passe"). Keep it visible then; it is
+            // small and under the finger, so its presence in the bitmap is minor.
+            if (!magnifierCaptureKeepPastille) magnifierPastille?.visibility = View.INVISIBLE
+            bubbleView?.visibility = View.INVISIBLE
+            delay(40)
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
+            val bmp = try {
+                withContext(Dispatchers.IO) { capturer?.captureRegion(Rect(0, 0, dm.widthPixels, dm.heightPixels)) }
+            } catch (_: Exception) { null }
+            magnifierCaptureKeepPastille = false
+            applyMagnifierToolbarState()
+            bubbleView?.visibility = View.VISIBLE
+            magnifierView?.showLens()
+            if (bmp != null && magnifierView != null) {
+                bmp.setHasAlpha(false)
+                val old = magnifierBitmap
+                magnifierBitmap = bmp
+                syncMagnifierOpacity()
+                magnifierView?.screenBitmap = bmp
+                if (old != null && old !== bmp && !old.isRecycled) old.recycle()
+            } else if (bmp != null && !bmp.isRecycled) bmp.recycle()
+        }
+    }
+
+    /** Push the persisted opacity into the lens view before any draw path. */
+    private fun syncMagnifierOpacity() {
+        magnifierView?.let { view ->
+            view.opacityProvider = { prefs.magnifierOpacityPercent }
+            view.opacityPercent = prefs.magnifierOpacityPercent
+            view.invalidate()
+        }
+        forceMagnifierWindowOpaque(updateLayout = false)
+    }
+
+    /**
+     * 0.2.7 audit: the lens is a separate full-screen overlay window.
+     * Force every alpha that can fade it back to 1 on each update:
+     * window alpha, dimAmount, view alpha, layer type, background.
+     * Format stays TRANSLUCENT (OPAQUE would black out the whole screen
+     * outside the circle); opacity itself is handled inside onDraw.
+     */
+    private fun forceMagnifierWindowOpaque(updateLayout: Boolean = true) {
+        val view = magnifierView ?: return
+        if (view.alpha != 1f) view.alpha = 1f
+        view.setLayerType(View.LAYER_TYPE_NONE, null)
+        view.background = null
+        magnifierParams?.let { p ->
+            p.alpha = 1f
+            p.dimAmount = 0f
+            p.format = PixelFormat.TRANSLUCENT
+            if (updateLayout) runCatching { wm.updateViewLayout(view, p) }
+        }
+    }
+
+    // ---------- Minimisable Loupe toolbar (pastille) ----------
+    private fun applyMagnifierToolbarState() {
+        syncMagnifierOpacity()
+        val minimized = prefs.magnifierToolbarMinimized
+        magnifierToolbar?.visibility = if (minimized) View.GONE else View.VISIBLE
+        // Native mode: pastille is the lens handle, always visible. Accessibility: only when minimized.
+        magnifierPastille?.visibility = if (minimized || prefs.magnifierNativeScroll) View.VISIBLE else View.GONE
+        (magnifierPastille as? TextView)?.apply { text = "🔍"; textSize = 19f }
+    }
+
+    private fun setMagnifierToolbarMinimized(minimized: Boolean) {
+        prefs.magnifierToolbarMinimized = minimized
+        // Reopening retries interception next minimize; minimizing starts a
+        // fresh health check. Fallback remains usable while minimized.
+        interceptHealthy = false
+        if (!minimized) {
+            interceptFallback = false
+            magnifierUseIntercept = !prefs.magnifierNativeScroll &&
+                Build.VERSION.SDK_INT >= 30 && LoupeAccessibilityService.isEnabled
+        }
+        applyMagnifierToolbarState()
+        updateTouchInterception()
+        if (minimized) {
+            Toast.makeText(this, "Volet minimisé · opacité loupe ${prefs.magnifierOpacityPercent} % · tap pastille = rouvrir, appui long = quitter.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showMagnifierPastille() {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
+        val size = dp(46)
+        val pastilleBg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(205, 15, 23, 42))
+            setStroke(dp(1), Color.rgb(56, 189, 248))
+        }
+        val pastille = TextView(this).apply {
+            text = "🔍"; textSize = 19f; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = pastilleBg
+            elevation = 12 * density
+            contentDescription = "Rouvrir le volet Loupe"
+        }
+        val params = WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (dm.widthPixels * prefs.magnifierPastilleXFraction).toInt()
+                .coerceIn(0, dm.widthPixels - size)
+            y = (dm.heightPixels * prefs.magnifierPastilleYFraction).toInt()
+                .coerceIn(dp(36), dm.heightPixels - size - dp(24))
+        }
+        var downRawX = 0f; var downRawY = 0f; var initX = 0; var initY = 0
+        var curRawX = 0f; var curRawY = 0f
+        var moved = false; var longPressed = false; var lensActive = false
+        val longPress = Runnable {
+            if (!moved && !prefs.magnifierNativeScroll) {
+                longPressed = true
+                pastille.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                stopMagnifier()
+                Toast.makeText(this, "Loupe fermée", Toast.LENGTH_SHORT).show()
+                scheduleBubbleDim()
+            }
+        }
+        fun setPastilleFeedback(holding: Boolean, active: Boolean) {
+            // Immediate visual feedback on touch-down so a hold never feels dead.
+            pastilleBg.setStroke(dp(if (active) 4 else if (holding) 3 else 1),
+                if (active) Color.rgb(74, 222, 128) else Color.rgb(56, 189, 248))
+            pastilleBg.setColor(Color.argb(if (holding || active) 240 else 205, 15, 23, 42))
+            val target = if (active) 1.35f else if (holding) 1.22f else 1f
+            pastille.animate().scaleX(target).scaleY(target).setDuration(90).start()
+        }
+        val activateLens = Runnable {
+            if (prefs.magnifierNativeScroll && !moved && !lensActive) {
+                lensActive = true
+                setPastilleFeedback(holding = false, active = true)
+                pastille.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                magnifierCaptureKeepPastille = true
+                magnifierView?.activateLensAt(curRawX, curRawY)
+            }
+        }
+        fun endLens() {
+            setPastilleFeedback(holding = false, active = false)
+            if (!lensActive) return
+            lensActive = false
+            magnifierView?.deactivateLens()
+            params.x = initX; params.y = initY
+            runCatching { wm.updateViewLayout(pastille, params) }
+        }
+        pastille.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = e.rawX; downRawY = e.rawY; curRawX = e.rawX; curRawY = e.rawY
+                    initX = params.x; initY = params.y
+                    moved = false; longPressed = false; lensActive = false
+                    if (prefs.magnifierNativeScroll) {
+                        setPastilleFeedback(holding = true, active = false)
+                        pastille.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        val d = prefs.magnifierDelayMs
+                        mainHandler.postDelayed(activateLens, if (d <= 0) 180L else d.toLong())
+                    } else mainHandler.postDelayed(longPress, 650)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    curRawX = e.rawX; curRawY = e.rawY
+                    if (lensActive) {
+                        params.x = (e.rawX - size / 2).toInt().coerceIn(0, dm.widthPixels - size)
+                        params.y = (e.rawY - size / 2).toInt().coerceIn(0, dm.heightPixels - size)
+                        runCatching { wm.updateViewLayout(v, params) }
+                        magnifierView?.moveLensTo(e.rawX, e.rawY)
+                    } else {
+                        val dx = (e.rawX - downRawX).toInt(); val dy = (e.rawY - downRawY).toInt()
+                        // 14 dp (was 8): natural finger drift while holding must
+                        // not silently cancel lens activation.
+                        if (abs(dx) > dp(14) || abs(dy) > dp(14)) {
+                            if (!moved) setPastilleFeedback(holding = false, active = false)
+                            moved = true; mainHandler.removeCallbacks(longPress); mainHandler.removeCallbacks(activateLens)
+                        }
+                        if (moved) {
+                            params.x = (initX + dx).coerceIn(0, dm.widthPixels - size)
+                            params.y = (initY + dy).coerceIn(dp(24), dm.heightPixels - size)
+                            runCatching { wm.updateViewLayout(v, params) }
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    mainHandler.removeCallbacks(longPress); mainHandler.removeCallbacks(activateLens)
+                    if (!lensActive) setPastilleFeedback(holding = false, active = false)
+                    when {
+                        lensActive -> { endLens(); true }
+                        longPressed -> true
+                        moved -> {
+                            prefs.magnifierPastilleXFraction = params.x.toFloat() / dm.widthPixels
+                            prefs.magnifierPastilleYFraction = params.y.toFloat() / dm.heightPixels
+                            true
+                        }
+                        prefs.magnifierNativeScroll -> { setMagnifierToolbarMinimized(!prefs.magnifierToolbarMinimized); true }
+                        else -> { setMagnifierToolbarMinimized(false); true }
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(longPress); mainHandler.removeCallbacks(activateLens); endLens(); true
+                }
+                else -> false
+            }
+        }
+        magnifierPastille = pastille
+        magnifierPastilleParams = params
+        wm.addView(pastille, params)
+    }
+
+    private fun stopMagnifier() {
+        magnifierJob?.cancel(); magnifierJob = null
+        mainHandler.removeCallbacks(restoreTouchableRunnable)
+        mainHandler.removeCallbacks(interceptActivateRunnable)
+        mainHandler.removeCallbacks(interceptPastilleLongPress)
+        mainHandler.removeCallbacks(interceptWatchdog)
+        interceptState = InterceptState.IDLE
+        LoupeAccessibilityService.instance?.let { a11y ->
+            a11y.gestureCancel()
+            a11y.setTouchscreenInterception(false)
+            a11y.motionListener = null
+            a11y.touchStateListener = null
+        }
+        magnifierUseIntercept = false
+        interceptHealthy = false; interceptFallback = false
+        scrollForwarding = false
+        // Restore bubble touchability even if we stop mid-scroll-forwarding.
+        bubbleParams?.let { p ->
+            p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            bubbleView?.let { v -> runCatching { wm.updateViewLayout(v, p) } }
+        }
+        removeOverlay(magnifierView).also { magnifierView = null }
+        removeOverlay(magnifierToolbar).also { magnifierToolbar = null }
+        removeOverlay(magnifierPastille).also { magnifierPastille = null }
+        magnifierParams = null; magnifierToolbarParams = null; magnifierPastilleParams = null
+        magnifierZoomLabel = null; magnifierDiagnosticLabel = null
+        magnifierBitmap?.let { if (!it.isRecycled) it.recycle() }; magnifierBitmap = null
     }
 
     private fun scheduleBubbleDim() {
@@ -906,7 +1907,7 @@ class FloatingTranslateService : Service() {
 
     override fun onDestroy() {
         isRunning = false
-        stopLive()
+        stopLive(); stopMagnifier()
         removeOverlay(menuView).also { menuView = null }
         mainHandler.removeCallbacksAndMessages(null)
         removeOverlay(selectOverlay)

@@ -4,13 +4,38 @@ Chaque version : numéro, date, améliorations, corrections et statut de test r�
 
 ## Android
 
+### Android 0.3.0-test — 30 décembre 2026 — Opacité : vraie cause, plafond Android 0,8 des fenêtres non tactiles
+
+- Audit complet (fenêtres overlay, capture MediaProjection, dessin, réglages, services) : le dessin était correct depuis la 0.2.8 (groupe opaque, alpha 255 à 100 %), mais la fenêtre loupe plein écran est `TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_TOUCHABLE` en mode minimisé/intercepté et en Scroll natif, pour laisser passer le scroll. Depuis Android 12, WindowManager plafonne l'alpha d'une telle fenêtre à **0,8** (protection anti-tapjacking / touches non fiables), quoi que dise `LayoutParams.alpha`. Toute la surface loupe était donc composée à 80 % : fantôme de la page à tous les réglages, passes multiples comprises. Volet ouvert, le chemin legacy rend la fenêtre tactile : pas de plafond, loupe opaque — d'où la différence observée.
+- Correction : fenêtre loupe **tactile pendant que la loupe ou l'aperçu est visible** (plus de plafond), retour automatique au mode par défaut (non tactile en natif/intercepté) dès la fermeture, pour rescroller normalement. Deuxième doigt sur la fenêtre loupe ignoré proprement (pincement toujours géré par l'interception).
+- Erreurs passées reconnues : 0.2.2–0.2.9 ont corrigé le dessin, la capture et le mapping, jamais le type/flags de la fenêtre ; l'échelle 200 % ne pouvait pas dépasser un plafond appliqué à la fenêtre entière. Échelle 40–200 % conservée, 100 % redevient un vrai opaque.
+- Test réel : 0.2.9 testée par Mika, fantôme toujours présent volet minimisé (capture chapitre 16). **0.3.0-test testée et validée par Mika sur Samsung Galaxy S24 Ultra le 30 décembre 2026 : « C'est bon ça fonctionne parfaitement »** (loupe opaque volet minimisé, scroll repris après relâchement).
+- Note Release : [`docs/releases/android-0.3.0-test.md`](docs/releases/android-0.3.0-test.md)
+
+### Android 0.2.9-test — 30 décembre 2026 — Opacité renforcée 40–200 % (passes multiples)
+
+- Idée de Mika : échelle d’opacité jusqu’à 200 %. L’alpha Android reste plafonné à 255 (100 % = maximum d’une passe), donc 100–200 % ne crée pas un alpha impossible : le groupe loupe est dessiné en plusieurs passes SRC_OVER (105–135 % : 2 passes, 140–165 % : 3, 170–200 % : 4), avec disque de fond opaque direct dès 100 % et contraste très léger au-dessus de 100 % (×1,10 maximum à 200 %, texte préservé).
+- Curseur 40–200 % par pas de 5 %, défaut 200 %. Migration : ancien réglage 100 % (ancien maximum) devient 200 % ; un choix inférieur délibéré (40–95 %) est conservé ; un 100 % choisi ensuite n’est pas remigré.
+- Aperçu, vraie loupe, volet ouvert/minimisé, natif et synthétique utilisent la même échelle ; diagnostic v0.2.9.
+- Test réel : Testée par Mika : fantôme toujours présent volet minimisé à 200 % (capture chapitre 16) ; cause réelle trouvée en 0.3.0 (plafond fenêtre 0,8).
+- Note Release : [`docs/releases/android-0.2.9-test.md`](docs/releases/android-0.2.9-test.md)
+
+### Android 0.2.8-test — 30 décembre 2026 — Opacité : alpha appliqué une seule fois (groupe opaque)
+
+- Audit du mapping % → alpha : la formule était exacte (100 % → 255, 40 % → 102), mais l'alpha était appliqué deux fois dans la vraie loupe (disque de fond à alpha A, puis image SRC_OVER à alpha A), soit un alpha effectif de 2A−A² au lieu de A. Baisser le réglage au maximum montrait bien une différence et 100 % était mieux, mais le groupe n'était pas opaque d'un bloc.
+- Correction : la loupe est composée comme un groupe opaque unique hors écran (fond blanc alpha 255 + image capturée paint alpha 255, bitmap `hasAlpha=false`), puis l'alpha utilisateur est appliqué exactement une fois au dessin du groupe. À 100 %, paint alpha = 255 et chaque pixel du groupe est opaque : aucun fantôme, volet minimisé compris.
+- Capture : suppression de la déprémultiplication 0.2.7 (risque de double prémultiplication / couleurs lavées) ; RGB conservés tels que capturés, alpha forcé à 255.
+- Test interne du mapping (`LensOpacity` + `LensOpacityTest`) : 40 % → 102, 50 % → 128, 100 % → 255, monotonie et bornes vérifiées ; double application à 40 % = 163 (64 %) documentée.
+- Test réel : Testée : toujours transparente volet minimisé ; Mika propose une échelle jusqu’à 200 %.
+- Note Release : [`docs/releases/android-0.2.8-test.md`](docs/releases/android-0.2.8-test.md)
+
 ### Android 0.2.7-test — 30 décembre 2026 — Opacité : fenêtre forcée + capture déprémultipliée
 
 - Alpha fenêtre/vue de la loupe forcés à 1 à chaque mise à jour, dimAmount 0, pas de couche matérielle.
 - Capture déprémultipliée : les frames MediaProjection du S24 Ultra arrivent avec alpha ~50 % et RGB prémultipliés ; RGB restaurés avant alpha opaque, loupe non délavée à 100 %.
 - Pastille minimisée revenue à 🔍 (diagnostic retiré), toast conservé.
 - Vérification : le code GitHub BrightControl/vitRemote intégré ne contient aucun alpha/dim/fenêtre overlay, uniquement des gestes d'accessibilité.
-- Test réel : Non testée sur téléphone réel avant livraison ; test en cours.
+- Test réel : Testée : baisser l'opacité au maximum montre une différence, 100 % est mieux mais toujours un fantôme volet minimisé.
 - Note Release : [`docs/releases/android-0.2.7-test.md`](docs/releases/android-0.2.7-test.md)
 
 ### Android 0.2.6-test — 30 décembre 2026 — Opacité : composition SRC_OVER

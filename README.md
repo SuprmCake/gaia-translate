@@ -42,7 +42,7 @@ Le nettoyage Discord retire le pseudo et l'heure en début de ligne ainsi que le
 
 Bulle flottante par-dessus les autres applications, traduction d'une zone et **mode Live léger** (le cadre retraduit quand le texte change), **sans IA locale** pour rester léger sur téléphone : OCR local **latin uniquement**, traduction en ligne **Google Translate** puis **MyMemory** en secours, badge moteur affiché. Appui long sur la bulle (~0,6 s) pour l'éteindre sans retourner dans l'application.
 
-- **Testée et fonctionnelle sur un Samsung Galaxy S24 Ultra le 29 décembre 2026** (version `0.1.2-test`, ~12,7 Mio).
+- **Testée et fonctionnelle sur un Samsung Galaxy S24 Ultra** : `0.1.2-test` le 29 décembre 2026, puis **loupe webtoon `0.3.0-test` validée le 30 décembre 2026** (« ça fonctionne parfaitement »).
 - L'application n'est **pas référencée sur le Google Play Store**. L'APK officiel sera publié dans les **GitHub Releases** de ce dépôt au passage en public ; il n'est pas stocké dans l'arborescence du dépôt.
 - Procédure complète d'installation hors Play Store (autorisation par source, avertissement Play Protect, superposition/notifications/capture d'écran, vérification SHA256, retrait de l'autorisation, désinstallation) : [`docs/INSTALLATION-ANDROID.md`](docs/INSTALLATION-ANDROID.md).
 - Limites Android : OCR latin uniquement, réseau requis, qualité Google/MyMemory (pas l'IA vision Windows), cadre Live fixe si la page défile.
@@ -71,7 +71,7 @@ Double-cliquer **`creer-exe.bat`** : il fabrique `dist\GaiaTranslate.exe` avec P
 ## Limites connues
 
 - **Windows d'abord** : c'est la version utilisée et testée au quotidien.
-- **Android testé sur un seul appareil** : fonctionnel sur Samsung Galaxy S24 Ultra (29 décembre 2026, `0.1.2-test`) ; autres téléphones non testés. Le fichier binaire `android/gradle/wrapper/gradle-wrapper.jar` n'est pas inclus dans ce dépôt ; le régénérer avec Gradle 8.11.1 pour compiler depuis un clone (voir `RELEASE-CHECKLIST.md`).
+- **Android testé sur un seul appareil** : fonctionnel sur Samsung Galaxy S24 Ultra (`0.1.2-test` le 29 décembre 2026, loupe `0.3.0-test` validée le 30 décembre 2026) ; autres téléphones non testés. Le fichier binaire `android/gradle/wrapper/gradle-wrapper.jar` n'est pas inclus dans ce dépôt ; le régénérer avec Gradle 8.11.1 pour compiler depuis un clone (voir `RELEASE-CHECKLIST.md`).
 - **Ollama optionnel** : l'IA vision locale demande l'installation d'Ollama et le téléchargement du modèle `qwen2.5vl:7b` (plusieurs gigaoctets, carte graphique recommandée). Sans elle, le secours OCR + traduction classique reste disponible.
 - **Alt+T sans IA locale** : volontairement rapide, français → anglais, via traduction classique.
 - **Exécutable non signé** : `creer-exe.bat` fabrique un `.exe` local non signé ; Windows Defender / SmartScreen peuvent afficher un avertissement. Ne lancez un exécutable que si vous l'avez fabriqué vous-même depuis ce code ou téléchargé depuis ce dépôt officiel.

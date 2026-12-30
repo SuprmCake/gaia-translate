@@ -2,7 +2,7 @@
 
 Gaïa Translate Android n'est **pas référencée sur le Google Play Store**. L'APK officiel sera publié dans les **GitHub Releases** de ce dépôt au moment du passage en public. Il n'est **pas** stocké dans l'arborescence du dépôt : ne téléchargez l'APK que depuis la page Releases officielle du dépôt, jamais depuis un site tiers ou un lien reçu par message.
 
-> État au 29 décembre 2026 : version `0.1.2-test` **testée et fonctionnelle sur un Samsung Galaxy S24 Ultra**. Le dépôt est encore privé ; la Release publique viendra avec la publication du dépôt.
+> État au 30 décembre 2026 : version `0.3.0-test` (loupe webtoon) **testée et validée sur un Samsung Galaxy S24 Ultra** ; `0.1.2-test` l'avait été le 29 décembre 2026. Le dépôt est encore privé ; la Release publique viendra avec la publication du dépôt.
 
 ## Ce que fait la version Android
 

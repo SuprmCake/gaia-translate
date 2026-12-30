@@ -102,12 +102,35 @@ class ScreenRegionCapturer(
             val rowStride = plane.rowStride
             val rowPadding = rowStride - pixelStride * width
 
+            // MediaProjection frames can carry non-opaque alpha. Force the
+            // alpha byte of every RGBA_8888 pixel to 255 before copying:
+            // setHasAlpha(false) alone was not enough on the S24 Ultra and
+            // the page underneath ghosted through the magnifier at 100%.
+            val bytes = ByteArray(buffer.remaining())
+            buffer.get(bytes)
+            // 0.2.8: do NOT unpremultiply. A composited screen frame is
+            // opaque content; if its alpha byte is < 255 the RGB are
+            // straight (not premultiplied) on this path, and dividing by
+            // alpha (0.2.7) only clipped/washed colours. Keep RGB as
+            // captured, force the alpha byte opaque. The lens group
+            // backing (white, alpha 255) covers any residual hole.
+            var rowStart = 0
+            while (rowStart < bytes.size) {
+                var i = rowStart
+                val rowEnd = minOf(bytes.size, rowStart + pixelStride * width)
+                while (i + 3 < rowEnd) {
+                    bytes[i + 3] = 0xFF.toByte()
+                    i += pixelStride
+                }
+                rowStart += rowStride
+            }
             val full = Bitmap.createBitmap(
                 width + rowPadding / pixelStride,
                 height,
                 Bitmap.Config.ARGB_8888
             )
-            full.copyPixelsFromBuffer(buffer)
+            full.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes))
+            full.setHasAlpha(false)
 
             val left = max(0, min(region.left, width - 1))
             val top = max(0, min(region.top, height - 1))
@@ -122,6 +145,7 @@ class ScreenRegionCapturer(
                 null
             }
             full.recycle()
+            cropped?.setHasAlpha(false)
             cropped
         } finally {
             img.close()
